@@ -1,0 +1,2 @@
+ski/Piste/Diorama/SnowTerrain/normals.exr filter=lfs diff=lfs merge=lfs -text
+ski/Piste/Piste/MapAssets/PenkenPanorama.usdz filter=lfs diff=lfs merge=lfs -text

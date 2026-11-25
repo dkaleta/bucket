@@ -1,5 +1,17 @@
 # Piste · Zillertal prototype
 
+**Compact Penken piste map** · The app opens on the illustrated Mayrhofen sector with Penkenbahn and five upper lifts. The guide covers ten numbered pistes, with separate entries for difficulty variants of 25 and 33. Tap a line or badge to identify it, or use the index to frame it. Locate compares a foreground GPS fix with the original geographic centerlines on device. The valley approach is deliberately shortened and the upper slopes are enlarged. [Illustrated piste guide](Diorama/Penken/Mayrhofen-piste-map.jpg) · [Editable compact scene](Diorama/Penken/Penken-panorama.blend)
+
+The app uses one live 3D scene for the opening view, pan, zoom and rotation. The snow carries lighting and shadows baked from the Blender scene, and the firs use overlapping crowns textured from its detailed branches. The skyline is scenic artwork and the village buildings are illustrative. The full-scale Penkenbahn study is available under Map options. [Operator’s lift and piste index](https://www.mayrhofen.at/en/mountopolis/winter/piste-map-open-lifts) · [Operator’s route connections](https://www.mayrhofen.at/de/mountopolis/winter/rundenvorschlaege)
+
+The geographic centerlines bundled in `PenkenTrails.json` are derived from OpenStreetMap and available under ODbL. The warped relief derives from the Land Tirol DTM, CC BY 4.0. Rebuild the compact scene and annotated preview with `uv run Diorama/Penken/build_panorama.py` then `uv run Diorama/Penken/preview.py`. To regenerate the network and height grid, pass the OSM XML and WCS GeoTIFF to `uv run Diorama/Penken/prepare.py` in that order. [OSM extract](https://api.openstreetmap.org/api/0.6/map?bbox=11.785,47.159,11.836,47.191) · [OSM attribution and license](https://www.openstreetmap.org/copyright) · [Tirol terrain extract](https://gis.tirol.gv.at/arcgis/services/Service_Public/terrain/MapServer/WCSServer?SERVICE=WCS&VERSION=1.0.0&REQUEST=GetCoverage&COVERAGE=Gelaendemodell_5m_M28&CRS=EPSG:31254&BBOX=108000,223500,117000,231000&WIDTH=901&HEIGHT=751&FORMAT=GeoTIFF) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+**Full-scale Blender study** · [Penkenbahn-Alpine.blend](Lift/Alpine/Penkenbahn-Alpine.blend) opens on the original 6 × 4 km Penken terrain at one Blender unit per metre. Both stops use the original **Glazed lift terminal** collection from the Königsleiten village scene. The model is scaled uniformly to fit the 11 m track spacing and positioned over each turnaround. Thirty red gondolas follow the original two-way circuit through three towers. The terminal is an artistic model placed at the Penkenbahn endpoints.
+
+Press **Space** from frame 1 to see the full map, then the valley and upper stations. The terrain overview returns at frame 193. [Map and station views](Lift/Alpine/Penkenbahn-Alpine-preview.jpg) · [Eight-second playback](Lift/Alpine/Penkenbahn-Alpine.mp4)
+
+**Full-scale iOS view** · This view opens at the upper station in RealityKit. Drag with one finger to pan, or select Rotate to orbit. Two-finger drag pans in either mode. Pinch or Command-drag to zoom. Valley, Overview and Summit move the camera while the lift runs. Follow cabin tracks a gondola and the speed control cycles through 1×, 8× and 32×. The app bundles its map and works offline. Run `uv run Lift/Alpine/export_ios.py` after editing the Alpine Blender file to refresh the mobile meshes, terrain texture, camera height samples and lift timing.
+
 The first playable view follows the Penkenbahn out of Mayrhofen. A skier can orbit the mountain, see a cabin approach the upper station, tap the building and follow a piste downhill. Build this small scene on a real iPhone before extending coverage across the valley.
 
 | Stage | Work | How we’ll judge it |
@@ -61,3 +73,17 @@ The route follows the two station endpoints and three mapped pylons. The station
 The valley building uses a white cantilevered shell, glazed street level and ticket canopy. The upper station has a timber terrace, a glazed boarding hall and photovoltaic panels. The cabin colors and 3S rope layout follow project references. [Station architecture and photos](https://www.nextroom.at/pdf.php?id=37742&inc=pdf&sid=13497) · [Lift planner’s photos and data, p. 24](https://www.seilbahnplanung.at/Projekte_2001-2017.pdf#page=24) · [Doppelmayr’s Penkenbahn reference](https://www.doppelmayr.com/referenzprojekte/referenzprojekt-30-tgd-penkenbahn/)
 
 For a fresh build from the included terrain, run `uv run Lift/build_lift.py` from the Piste directory. It regenerates the three asset libraries, animated test scene and still preview. Save manual model edits separately before running it.
+
+### Animated winter look
+
+Open [the winter Blender scene](Lift/Winter/Penkenbahn-winter.blend) and press **Space** to watch a cabin arrive and cut to a passenger close-up. The two stations have enamel signs and snow-capped canopies. The illustrated firs and two riders are art-directed details. [Opening frame](Lift/Winter/Penkenbahn-winter.png) · [Six-second animation](Lift/Winter/Penkenbahn-winter.mp4)
+
+Run `uv run Lift/Winter/build_winter.py` to rebuild the scene and still from the first lift test. Add `--clip` to render the opening sequence with FFmpeg.
+
+## Alpine miniature art direction
+
+[Alpine-village.blend](Diorama/Alpine-village.blend) contains two editable scenes. **Königsleiten · alpine village study** uses a composed mountain, chalets, a chapel and a domed observatory to explore the reference image. **Penkenbahn · geographic lift** applies the same snow, timber, glass, firs and red cabins to the existing measured terrain and mapped lift corridor. Both use a clear winter daylight setup.
+
+The visual scale comes from individually modeled balcony rails, overhanging snow on the eaves, clusters of snow on separate fir branches, and rock faces that break through the snow. The overview uses an orthographic camera, warm side lighting and blue ambient light. For the iPhone prototype, the detailed firs and buildings are source assets for simplified meshes and baked textures.
+
+Use the Scene selector in Blender to switch between the village and Penkenbahn. Press **Space** to play the lift. Run `uv run Diorama/build_diorama.py` from the Piste directory to regenerate the Blender file and both stills. [Village render](Diorama/Alpine-village.png) · [Penken station render](Diorama/Penken-station.png) · [Orbit the village](Diorama/Alpine-orbit.mp4)
