@@ -3,20 +3,28 @@ import RealityKit
 
 #if os(iOS) || os(macOS)
 struct ContentView: View {
-    @State private var fullScale = false
+    private enum Screen { case ceramic, terrain, chalet, map, fullScale }
+    @State private var screen: Screen = .ceramic
 
     var body: some View {
-        if fullScale {
+        switch screen {
+        case .ceramic:
+            CeramicStudy { screen = .map }
+        case .terrain:
+            TerrainStudy { screen = .map }
+        case .chalet:
+            SplatPreview { screen = .map }
+        case .fullScale:
             FullScaleLiftView()
                 .overlay(alignment: .trailing) {
-                    Button { fullScale = false } label: {
+                    Button { screen = .map } label: {
                         Image(systemName: "map.fill").padding(12)
                     }
                     .background(.regularMaterial, in: Circle()).padding(12)
                     .accessibilityLabel("Return to piste map")
                 }
-        } else {
-            PenkenGuideView { fullScale = true }
+        case .map:
+            PenkenGuideView(openFullScale: { screen = .fullScale }, openChalet: { screen = .chalet }, openTerrain: { screen = .terrain }, openCeramic: { screen = .ceramic })
         }
     }
 }

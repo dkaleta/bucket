@@ -1,0 +1,65 @@
+#include <metal_stdlib>
+using namespace metal;
+struct Vertex {float3 point; float4 normalAO;};
+struct Frame {float4x4 camera, sun; float4 light, pick;};
+struct Material {float4 albedo; float offset; uint id;};
+struct Surface {float4 position [[position]]; float4 normalAO; float4 shadow;};
+static float4 positionAt(Vertex v,constant Material &m) {
+    return float4(v.point + float3(0,m.offset,0),1);
+}
+static float4 cameraClip(float4 point, constant Frame &f, constant Material &m) {
+    float4 clip=f.camera*point;
+    // A few depth-buffer units keep the paint visible even with a zero physical offset.
+    if(m.id!=0) clip.z-=2.e-6f*clip.w;
+    return clip;
+}
+vertex Surface ceramicSurface(uint i [[vertex_id]], device const Vertex *v [[buffer(0)]],
+                              constant Frame &f [[buffer(1)]], constant Material &m [[buffer(2)]]) {
+    float4 p=positionAt(v[i],m);
+    return {cameraClip(p,f,m),v[i].normalAO,f.sun*p};
+}
+vertex float4 ceramicLight(uint i [[vertex_id]], device const Vertex *v [[buffer(0)]],constant Frame &f [[buffer(1)]]) {
+    return f.sun*float4(v[i].point,1);
+}
+vertex float4 ceramicPick(uint i [[vertex_id]], device const Vertex *v [[buffer(0)]],
+                          constant Frame &f [[buffer(1)]],constant Material &m [[buffer(2)]]) {
+    float4 clip=cameraClip(positionAt(v[i],m),f,m);
+    clip.xy=(clip.xy-f.pick.xy*clip.w)*f.pick.zw;
+    return clip;
+}
+fragment uint ceramicID(constant Material &m [[buffer(2)]]) {return m.id;}
+fragment float4 ceramicShade(Surface in [[stage_in]],constant Frame &f [[buffer(1)]],
+                             constant Material &m [[buffer(2)]],depth2d<float> shadow [[texture(0)]]) {
+    float3 n=normalize(in.normalAO.xyz);
+    float3 light=f.light.xyz;
+    float facing=dot(n,light);
+    float2 uv=in.shadow.xy*float2(.5,-.5)+.5;
+    float visibility=1;
+    if(all(uv>0) && all(uv<1) && in.shadow.z>0 && in.shadow.z<1) {
+        constexpr sampler s(coord::normalized,address::clamp_to_edge,filter::linear,compare_func::less_equal);
+        float accumulated=0;
+        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++)
+            accumulated+=shadow.sample_compare(s,uv+float2(x,y)*(1.55/shadow.get_width()),
+                                                in.shadow.z-(0.00015+0.00038*(1-saturate(facing))));
+        visibility=mix(1.,accumulated/9.,f.light.w);
+    }
+    float sky=(.40+.18*n.y)*mix(.38,1.,in.normalAO.w);
+    float direct=.69*saturate(facing)*visibility;
+    float factor=(sky+direct)/(.58+.69*light.y);
+    // Roll off the sunlit shoulder of the matte white material.
+    if(factor>1) factor=1+0.11*(1-exp(-(factor-1)/0.16));
+    return float4(m.albedo.rgb*factor,1);
+}
+
+// The destination pixel already contains the lit mountain, including its shadow
+// map and sky occlusion. Modulate that color in linear space like a painted mark.
+fragment float4 ceramicPigment(Surface in [[stage_in]], constant Frame &f [[buffer(1)]],
+                               constant Material &m [[buffer(2)]]) {
+    float3 pigment = saturate(m.albedo.rgb);
+    float3 normal = normalize(in.normalAO.xyz);
+    float sunlight = saturate(dot(normal, f.light.xyz));
+    float density = saturate(2.0 * (1.0 - dot(pigment, float3(.2126, .7152, .0722))));
+    // Leave headroom on sloping faces so saturated orange retains its light-to-dark range.
+    float transmission = mix(1.0, saturate(.50 + .72 * sunlight), density);
+    return float4(pigment * transmission, 1);
+}

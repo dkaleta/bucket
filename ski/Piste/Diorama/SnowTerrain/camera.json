@@ -1,0 +1,111 @@
+{
+  "width": 4096,
+  "height": 4096,
+  "fx": 8760.888888888889,
+  "fy": 8760.888888888889,
+  "cx": 2048.0,
+  "cy": 2048.0,
+  "sceneMetersPerUnit": 1.0,
+  "cameraToWorld": [
+    [
+      0.9886025786399841,
+      -0.10664813220500946,
+      0.10625948011875153,
+      214.64410400390625
+    ],
+    [
+      0.15054866671562195,
+      0.7003223896026611,
+      -0.6977704763412476,
+      -1395.4962158203125
+    ],
+    [
+      1.9093496561595202e-08,
+      0.7058148980140686,
+      0.708396315574646,
+      1526.960693359375
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "worldToCamera": [
+    [
+      0.9886026382446289,
+      0.15054868161678314,
+      2.2351743567128324e-08,
+      -2.1076698303222656
+    ],
+    [
+      -0.10664813965559006,
+      0.7003225088119507,
+      0.7058149576187134,
+      -77.56299591064453
+    ],
+    [
+      0.10625948756933212,
+      -0.6977704763412476,
+      0.708396315574646,
+      -2078.2373046875
+    ],
+    [
+      -0.0,
+      0.0,
+      -0.0,
+      1.0
+    ]
+  ],
+  "projectionOpenGL": [
+    [
+      4.277777671813965,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      4.277777671813965,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      -1.0001428127288818,
+      -2.000142812728882
+    ],
+    [
+      0.0,
+      0.0,
+      -1.0,
+      0.0
+    ]
+  ],
+  "matrixLayout": "row major",
+  "coordinateSystem": "Blender world Z up; camera +X right, +Y up, -Z forward",
+  "imageCoordinates": "origin upper left, pixel centers at (column + 0.5, row + 0.5)",
+  "focalDistanceMeters": 2020,
+  "baseInclinationDegrees": 45.104589344399336,
+  "nearMeters": 1.0,
+  "farMeters": 14000.0,
+  "normalsConvention": "Cycles world-space shading normal, signed XYZ",
+  "depthConvention": "positive axial distance along camera -Z",
+  "invalidDepth": "non-finite, <= 0, or beyond farMeters",
+  "depthChannel": "Z",
+  "normalChannels": [
+    "X",
+    "Y",
+    "Z"
+  ],
+  "runtimeDepthConvention": "positive axial metres in little-endian float32, row-major top to bottom",
+  "sampleGrid": 513,
+  "sampleRule": "source pixel index = round(i * (dimension - 1) / (sampleGrid - 1))",
+  "depthRangeMeters": [
+    1745.94525390625,
+    2793.031005859375
+  ],
+  "calibrationMedianErrorMeters": 0.0
+}

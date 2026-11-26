@@ -12,6 +12,7 @@
     private let eye = SCNNode()
     private let horizon = SCNPlane(width: 1, height: 1)
     private let skyline = SCNNode()
+    private var atlas: AtlasScenery?
     private var installedCarriers = false
     private let terrain = SCNScene()
     override init(frame: CGRect, options: [String: Any]? = nil) {
@@ -51,7 +52,14 @@
       sun.look(at: SCNVector3Zero)
       terrain.rootNode.addChildNode(sun)
       antialiasingMode = .multisampling2X
-      if let url = Bundle.main.url(forResource: "PenkenPanorama", withExtension: "usdz"),
+      if let queue = commandQueue, let scenery = AtlasScenery(queue: queue) {
+        atlas = scenery
+        let foreground = SCNNode(geometry: scenery.layer)
+        foreground.position.z = -600
+        foreground.renderingOrder = -80
+        eye.addChildNode(foreground)
+        terrain.rootNode.addChildNode(scenery.occluder)
+      } else if let url = Bundle.main.url(forResource: "PenkenPanorama", withExtension: "usdz"),
         let mesh = try? SCNScene(url: url, options: [.convertToYUp: true])
       {
         mesh.rootNode.enumerateChildNodes { node, _ in
@@ -83,6 +91,7 @@
     required init?(coder: NSCoder) { nil }
 
     private func installCarriers(_ map: PenkenGuide) {
+      if let atlas { atlas.addPistes(map, to: terrain.rootNode) }
       let seat = SCNNode()
       func part(_ box: SCNBox, at p: SIMD3<Float>) {
         box.firstMaterial?.diffuse.contents = SceneColor.darkGray
@@ -139,6 +148,11 @@
       transform.columns.2 = SIMD4(map.bearing, 0)
       transform.columns.3 = SIMD4(map.target + map.bearing * 350, 1)
       eye.simdTransform = transform
+      #if os(iOS)
+        atlas?.update(map, pixelRatio: contentScaleFactor)
+      #else
+        atlas?.update(map, pixelRatio: window?.backingScaleFactor ?? 2)
+      #endif
       // Place the skyline behind the relief. Its angular position follows the
       // orbit and its size follows the zoom just like a distant mountain range.
       horizon.width = CGFloat(w)

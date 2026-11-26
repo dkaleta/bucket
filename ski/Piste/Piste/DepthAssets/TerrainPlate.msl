@@ -1,0 +1,65 @@
+#include <metal_stdlib>
+using namespace metal;
+
+struct View {
+    float4x4 originalToEye;
+    float4 intrinsics;    // fx, fy, cx, cy in source pixels
+    float4 dimensions;    // source width/height, fitted plate width/height in NDC half extents
+    float4 adjustment;    // zoom, horizontal and vertical screen pan in plate units, relief weight
+    float4 depth;         // focus distance, near and far debug depths, view mode
+    float4 clip;          // calibrated near/far planes
+    uint4 grid;           // mesh resolution, unpacked depth resolution
+};
+struct Surface {
+    float4 position [[position]];
+    float3 projectiveUV;
+    float axialZ;
+};
+constant sampler photoSampler(coord::normalized,address::clamp_to_edge,filter::linear,mip_filter::linear);
+
+vertex Surface terrainVertex(uint id [[vertex_id]],constant View &u [[buffer(0)]],
+                             device const float *depths [[buffer(1)]]) {
+    uint n=u.grid.x, samples=u.grid.y;
+    uint2 ij=uint2(id%n,id/n)*((samples-1)/(n-1));
+    float2 pixel=round(float2(ij)*(u.dimensions.xy-1)/float(samples-1))+.5;
+    float z=depths[ij.y*samples+ij.x];
+    float d=mix(u.depth.x,z,u.adjustment.w);
+    float2 ray=(pixel-u.intrinsics.zw)/u.intrinsics.xy;
+    float4 p=u.originalToEye*float4(ray.x*d,-ray.y*d,-d,1);
+    float w=-p.z;
+    float2 sensor=float2(p.x,p.y)*2*u.intrinsics.xy/u.dimensions.xy;
+    float2 offset=(2*u.intrinsics.zw/u.dimensions.xy-1)*float2(1,-1);
+    float2 clip=(sensor+offset*w)*u.dimensions.zw*u.adjustment.x;
+    float ndcDepth = u.clip.y*(w-u.clip.x)/(u.clip.y-u.clip.x);
+    return {float4(clip,ndcDepth,w),float3(pixel/u.dimensions.xy*d,d),z};
+}
+
+fragment float4 terrainColor(Surface v [[stage_in]],constant View &u [[buffer(0)]],
+                             texture2d<float> plate [[texture(0)]]) {
+    if (u.depth.w==2) {
+        float t=saturate((v.axialZ-u.depth.y)/(u.depth.z-u.depth.y));
+        return float4(mix(float3(.91,.95,.98),float3(.016,.038,.085),t),1);
+    }
+    float3 color=plate.sample(photoSampler,v.projectiveUV.xy/v.projectiveUV.z).rgb;
+    if (u.depth.w==3) color=mix(float3(.08,.12,.15),color,.27);
+    return float4(color,1);
+}
+fragment float4 terrainWire() { return float4(.32,.84,.83,1); }
+
+struct Backdrop { float4 position [[position]]; float2 uv; };
+vertex Backdrop plateVertex(uint id [[vertex_id]], constant View &u [[buffer(0)]]) {
+    float2 p=float2(id==1?3:-1,id==2?3:-1);
+    float2 uv=.5+p*float2(.5,-.5)/(u.dimensions.zw*u.adjustment.x)-u.adjustment.yz;
+    return {float4(p,.99999,1),uv};
+}
+fragment float4 plateColor(Backdrop v [[stage_in]],constant View &u [[buffer(0)]],
+                           texture2d<float> plate [[texture(0)]]) {
+    if(u.depth.w>=2) return float4(.06,.092,.12,1);
+    // Outside the captured square, extend only the low-frequency snowfield.
+    float outside=length(v.uv-clamp(v.uv,0.f,1.f));
+    if (outside>0.f) {
+        float lod=min(11.f,log2(1.f+outside*1800.f));
+        return float4(plate.sample(photoSampler,v.uv,level(lod)).rgb,1);
+    }
+    return float4(plate.sample(photoSampler,v.uv).rgb,1);
+}

@@ -6,6 +6,9 @@
 
   struct PenkenGuideView: View {
     let openFullScale: () -> Void
+    let openChalet: () -> Void
+    let openTerrain: () -> Void
+    let openCeramic: () -> Void
     @State private var guide = PenkenGuide()
     @State private var lifts = false
     @State private var showIndex = false
@@ -31,6 +34,9 @@
             }
             .buttonStyle(.bordered).buttonBorderShape(.capsule)
             Menu {
+              Button("Open 3D piste study", action: openCeramic)
+              Button("Open terrain study", action: openTerrain)
+              Button("Open chalet preview", action: openChalet)
               Button("Map guide and sources") { showInfo = true }
               Button("Open full-scale Penkenbahn") { openFullScale() }
             } label: {

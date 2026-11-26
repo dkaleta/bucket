@@ -1,0 +1,109 @@
+#include <metal_stdlib>
+using namespace metal;
+
+// Same 24-byte record as prepare_app.py. Covariance is symmetric in map space.
+struct Gaussian {
+    packed_half4 center;
+    half xx, xy, xz, yy, yz, zz;
+    uchar4 rgba;
+};
+struct Camera {
+    float4 right, up, target;
+    float4 viewport; // pixel width, pixel height, focal length (px) or pixels per map unit, point count
+    float4 projection; // perspective orbit distance, or zero for orthographic
+};
+constant uint binCount = 8192;
+constant uint clipped = 0xffffffff;
+
+kernel void countSplats(device const Gaussian *points [[buffer(0)]],
+                        constant Camera &cam [[buffer(1)]],
+                        device uint *keys [[buffer(2)]],
+                        device atomic_uint *counts [[buffer(3)]],
+                        uint i [[thread_position_in_grid]]) {
+    if (i >= uint(cam.viewport.w)) return;
+    Gaussian p = points[i];
+    float3 pos = float3(p.center.xyz) - cam.target.xyz;
+    float2 xy = float2(dot(pos, cam.right.xyz), dot(pos, cam.up.xyz));
+    float radius = 3.3f * sqrt(max(0.f, float(p.xx) + float(p.yy) + float(p.zz)));
+    float3 bearing = cross(cam.right.xyz, cam.up.xyz);
+    float distance = cam.projection.x - dot(pos, bearing);
+    bool perspective = cam.projection.x > 0.f;
+    float2 limit = cam.viewport.xy / (2.f * cam.viewport.z);
+    if (perspective) {
+        if (distance < 0.20f || any(abs(xy) > 1.35f * limit * distance)) {
+            keys[i] = clipped;
+            return;
+        }
+    } else if (any(abs(xy) > limit + radius + 2.f / cam.viewport.z)) {
+        keys[i] = clipped;
+        return;
+    }
+    // Far splats blend first. Perspective reserves finer bins for nearby detail.
+    float depth = perspective ? rsqrt(1.f + distance) :
+        (dot(float3(p.center.xyz), bearing) + 224.f) / 448.f;
+    uint k = uint(clamp(depth * float(binCount), 0.f, float(binCount-1)));
+    keys[i] = k;
+    atomic_fetch_add_explicit(&counts[k], 1, memory_order_relaxed);
+}
+
+kernel void offsets(device uint *counts [[buffer(0)]], device uint *draw [[buffer(1)]]) {
+    uint total = 0;
+    for (uint i=0; i<binCount; ++i) {
+        uint size = counts[i];
+        counts[i] = total;
+        total += size;
+    }
+    draw[0] = 4; draw[1] = total; draw[2] = 0; draw[3] = 0;
+}
+
+kernel void sortSplats(device const uint *keys [[buffer(0)]],
+                       device atomic_uint *offset [[buffer(1)]],
+                       device uint *order [[buffer(2)]],
+                       constant Camera &cam [[buffer(3)]], uint i [[thread_position_in_grid]]) {
+    if (i >= uint(cam.viewport.w)) return;
+    uint k = keys[i];
+    if (k != clipped) {
+        order[atomic_fetch_add_explicit(&offset[k], 1, memory_order_relaxed)] = i;
+    }
+}
+struct Varyings { float4 position [[position]]; float2 sigma; half4 color; };
+vertex Varyings atlasVertex(uint v [[vertex_id]], uint instance [[instance_id]],
+                            device const Gaussian *points [[buffer(0)]],
+                            device const uint *order [[buffer(1)]], constant Camera &cam [[buffer(2)]]) {
+    Gaussian p = points[order[instance]];
+    float3x3 covariance(float3(p.xx,p.xy,p.xz),float3(p.xy,p.yy,p.yz),float3(p.xz,p.yz,p.zz));
+    float3 r = cam.right.xyz, u = cam.up.xyz;
+    float pixelScale = cam.viewport.z;
+    float3 pos = float3(p.center.xyz)-cam.target.xyz;
+    float2 xy = float2(dot(pos,r),dot(pos,u));
+    if (cam.projection.x > 0.f) {
+        float3 bearing = cross(r,u);
+        float distance = max(0.05f, cam.projection.x-dot(pos,bearing));
+        pixelScale /= distance;
+        // Perspective Jacobian transports the 3D covariance into the image plane.
+        float2 limit = 1.3f * cam.viewport.xy / (2.f * cam.viewport.z);
+        float2 slope = clamp(xy / distance, -limit, limit);
+        r += bearing * slope.x;
+        u += bearing * slope.y;
+    }
+    float3 cr = covariance*r*pixelScale*pixelScale;
+    float3 cu = covariance*u*pixelScale*pixelScale;
+    float a = max(0.f,dot(r,cr)), b = dot(u,cr), c = max(0.f,dot(u,cu));
+    a += 0.27f; c += 0.27f;
+    // The columns of this Cholesky factor transform a unit disk into the
+    // projected Gaussian ellipse even when the camera looks straight down.
+    float l = sqrt(a), m = b/l, h = sqrt(max(0.01f,c-m*m));
+    float2 q = float2((v&1) ? 3.f : -3.f, (v&2) ? 3.f : -3.f);
+    float2 delta = float2(l*q.x, m*q.x + h*q.y);
+    float2 center = pixelScale*xy;
+    float3 rgb = float3(p.rgba.rgb)/255.f;
+    rgb = select(pow((rgb+0.055f)/1.055f, 2.4f),rgb/12.92f,rgb<=0.04045f);
+    float alpha = float(p.rgba.a)/255.f;
+    return {float4((center+delta)*2.f/cam.viewport.xy,0.f,1.f),q,half4(half3(rgb),half(alpha))};
+}
+fragment half4 atlasFragment(Varyings in [[stage_in]]) {
+    float d = dot(in.sigma,in.sigma);
+    if (d>9.f) discard_fragment();
+    half alpha = in.color.a * half(exp(-0.5f*d));
+    return half4(in.color.rgb*alpha, alpha);
+}
