@@ -34,7 +34,7 @@
             }
             .buttonStyle(.bordered).buttonBorderShape(.capsule)
             Menu {
-              Button("Open 3D piste study", action: openCeramic)
+              Button("Open 3D resort maps", action: openCeramic)
               Button("Open terrain study", action: openTerrain)
               Button("Open chalet preview", action: openChalet)
               Button("Map guide and sources") { showInfo = true }

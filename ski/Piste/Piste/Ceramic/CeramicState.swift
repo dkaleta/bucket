@@ -3,13 +3,46 @@
   import simd
   import QuartzCore
 
-  struct PisteMaterial {
-    var idle = Color(white: 0.68) { didSet { idleRGB = Self.linear(idle) } }
-    var selected = Color(red: 1, green: 149 / 255, blue: 0) {
-      didSet { selectedRGB = Self.linear(selected) }
+  extension PisteDifficulty {
+    var material: PisteMaterial {
+      switch self {
+      case .easy:
+        PisteMaterial(idle: Color(red: 0.59, green: 0.72, blue: 0.83),
+                      selected: Color(red: 0.08, green: 0.46, blue: 0.90))
+      case .medium:
+        PisteMaterial(idle: Color(red: 0.82, green: 0.64, blue: 0.63),
+                      selected: Color(red: 0.87, green: 0.19, blue: 0.23))
+      case .difficult:
+        PisteMaterial(idle: Color(white: 0.49), selected: Color(white: 0.17))
+      }
     }
-    private var idleRGB = Self.linear(Color(white: 0.68))
-    private var selectedRGB = Self.linear(Color(red: 1, green: 149 / 255, blue: 0))
+
+    var label: String {
+      switch self {
+      case .easy: "Easy"
+      case .medium: "Intermediate"
+      case .difficult: "Difficult"
+      }
+    }
+  }
+
+  struct PisteMaterial {
+    var idle: Color { didSet { idleRGB = Self.linear(idle) } }
+    var selected: Color { didSet { selectedRGB = Self.linear(selected) } }
+    private var idleRGB: SIMD3<Float>
+    private var selectedRGB: SIMD3<Float>
+
+    init(idle: Color = Color(white: 0.73), selected: Color = Color(white: 0.38)) {
+      self.idle = idle
+      self.selected = selected
+      idleRGB = Self.linear(idle)
+      selectedRGB = Self.linear(selected)
+    }
+
+    func badgeInk(active: Bool) -> Color {
+      let luminance = simd_dot(active ? selectedRGB : idleRGB, SIMD3(0.2126, 0.7152, 0.0722))
+      return luminance > 0.179 ? .black : .white
+    }
 
     private static func linear(_ color: Color) -> SIMD3<Float> {
       let c = color.resolve(in: EnvironmentValues())
@@ -21,9 +54,9 @@
   }
 
   @Observable final class SelectionState {
-    private(set) var id = 1
-    var materials = Array(repeating: PisteMaterial(), count: 3)
-    @ObservationIgnored private var from = SIMD3<Float>(0, 1, 0)
+    private(set) var id = 0
+    var materials = [PisteMaterial()]
+    @ObservationIgnored private var from: [Float] = [1]
     @ObservationIgnored private var since: Double = 0
     @ObservationIgnored private(set) var revision = 0
 
@@ -32,11 +65,20 @@
       return revision
     }
 
-    func weights(_ now: Double) -> SIMD3<Float> {
+    func configure(runs: [ResortSurface.Feature], lifts: Int, initial: Int) {
+      materials = runs.map { run in
+        run.difficulty?.material ?? PisteMaterial(idle: Color(white: run.isConnector ? 0.77 : 0.73))
+      }
+      let lift = PisteMaterial(idle: Color(white: 0.60), selected: Color(red: 1, green: 149 / 255, blue: 0))
+      materials += Array(repeating: lift, count: lifts)
+      id = initial
+      from = materials.indices.map { $0 == initial ? 1 : 0 }
+    }
+
+    func weights(_ now: Double) -> [Float] {
       let t = Float(min(1, max(0, (now - since) / 0.2)))
-      var target = SIMD3<Float>.zero
-      target[id] = 1
-      return from + (target - from) * (t * t * (3 - 2 * t))
+      let eased = t * t * (3 - 2 * t)
+      return from.indices.map { from[$0] + (($0 == id ? 1 : 0) - from[$0]) * eased }
     }
     func select(_ next: Int) {
       revision += 1
@@ -58,22 +100,88 @@
     ])
   }
 
+  enum CeramicResort: String, CaseIterable {
+    case mayrhofen, zellGerlos, kaltenbach
+
+    var name: String {
+      switch self {
+      case .mayrhofen: "Mayrhofen"
+      case .zellGerlos: "Zell am Ziller + Gerlos"
+      case .kaltenbach: "Kaltenbach"
+      }
+    }
+    var header: String { self == .zellGerlos ? "Zell & Gerlos" : name }
+    var asset: String {
+      switch self {
+      case .mayrhofen: "MayrhofenSurface"
+      case .zellGerlos: "ZellGerlosSurface"
+      case .kaltenbach: "KaltenbachSurface"
+      }
+    }
+    var initialNumber: String {
+      switch self {
+      case .mayrhofen: "34"
+      case .zellGerlos: "21"
+      case .kaltenbach: "1"
+      }
+    }
+    var overviewNumbers: [String] {
+      switch self {
+      case .mayrhofen: ["5", "16", "34", "45", "66", "76"]
+      case .zellGerlos: ["10", "15", "21", "31", "36", "42"]
+      case .kaltenbach: ["1", "4", "8", "13", "17"]
+      }
+    }
+    var overview: (span: Float, yaw: Float, focus: SIMD2<Float>) {
+      switch self {
+      case .mayrhofen: (13700, -0.86, [-950, -1150])
+      case .zellGerlos: (15650, .pi - 0.15, [-390, -450])
+      case .kaltenbach: (12200, -0.30, [0, -230])
+      }
+    }
+  }
+
   @Observable final class CameraController {
     var fov: Float = 32
     static let pitchRange: ClosedRange<Float> = 10...85
     var dragMode: MapDragMode = .orbit
-    var inclination: Float = 45
-    @ObservationIgnored var yaw: Float = 0.08
-    @ObservationIgnored private var focus = SIMD2<Float>(-18, 24)
+    var inclination: Float = 51
+    @ObservationIgnored var yaw: Float = -0.86
+    @ObservationIgnored private var focus = SIMD2<Float>(-950, -1150)
     @ObservationIgnored private var velocity = SIMD2<Float>.zero
     @ObservationIgnored private var zoom: Float = 1
     @ObservationIgnored private var targetZoom: Float = 1
-    private let homeSpan: Float = 950
+    private let resort: CeramicResort
+    private var homeSpan: Float { resort.overview.span }
+    init(resort: CeramicResort) {
+      self.resort = resort
+      reset()
+    }
+    @ObservationIgnored var surface: ResortSurface?
+    @ObservationIgnored private var focusHeight: Float = 1050
+
+    func frame(_ feature: ResortSurface.Feature) {
+      frame(points: feature.lines.flatMap { $0 } + (feature.location.map { [$0] } ?? []))
+    }
+
+    func frame(points: [SIMD2<Float>]) {
+      guard let first = points.first, let surface else { return }
+      let lo = points.reduce(first, simd_min)
+      let hi = points.reduce(first, simd_max)
+      focus = (lo + hi) / 2
+      let span = max(1000, max(hi.x - lo.x, hi.y - lo.y) * 1.55)
+      targetZoom = min(18, homeSpan / span)
+      zoom = targetZoom
+      inclination = 52
+      focusHeight = surface.height(at: focus)
+      velocity = .zero
+    }
 
     func reset() {
-      yaw = 0.08
-      focus = [-18, 24]
-      inclination = 45
+      yaw = resort.overview.yaw
+      focus = resort.overview.focus
+      focusHeight = 1050
+      inclination = 51
       fov = 32
       zoom = 1
       targetZoom = 1
@@ -86,10 +194,13 @@
       let pitch = inclination + Float(delta.y) * radiansPerPoint * 180 / .pi
       inclination = min(Self.pitchRange.upperBound, max(Self.pitchRange.lowerBound, pitch))
     }
-    func magnify(_ factor: Float) { targetZoom = min(3.3, max(0.66, targetZoom * factor)) }
+    func magnify(_ factor: Float) { targetZoom = min(20, max(0.66, targetZoom * factor)) }
+    func metresPerPoint(in size: CGSize) -> Float {
+      let lens = tan(fov * .pi / 360) / tan(16 * Float.pi / 180)
+      return homeSpan * lens / (max(1, Float(min(size.width, size.height))) * zoom)
+    }
     private func worldDelta(_ delta: CGPoint, size: CGSize) -> SIMD2<Float> {
-      let lensScale = tan(fov * .pi / 360) / tan(16 * Float.pi / 180)
-      let metres = homeSpan * lensScale / (max(1, Float(min(size.width, size.height))) * zoom)
+      let metres = metresPerPoint(in: size)
       let right = SIMD2(cos(yaw), -sin(yaw))
       let front = SIMD2(sin(yaw), cos(yaw))
       return metres
@@ -105,7 +216,8 @@
         worldDelta(speed, size: size), .init(repeating: -1200), .init(repeating: 1200))
     }
     private func limit() {
-      let clamped = simd_clamp(focus, .init(repeating: -490), .init(repeating: 490))
+      let edge = (surface?.halfExtent ?? 8250) - 200
+      let clamped = simd_clamp(focus, .init(repeating: -edge), .init(repeating: edge))
       if clamped.x != focus.x { velocity.x = 0 }
       if clamped.y != focus.y { velocity.y = 0 }
       focus = clamped
@@ -115,17 +227,22 @@
       velocity *= exp(-5.8 * dt)
       limit()
       zoom += (targetZoom - zoom) * (1 - exp(-19 * dt))
+      if let surface {
+        let local = min(1, max(0, (zoom - 1) / 2))
+        let height = 1050 + local * (surface.height(at: focus) - 1050)
+        focusHeight += (height - focusHeight) * (1 - exp(-12 * dt))
+      }
     }
     func matrix(aspect: Float) -> simd_float4x4 {
       let vertical = fov * .pi / 180
       // Fit the model along the short axis at home. FOV remains a genuine lens control.
       let distance = homeSpan / (2 * tan(16 * Float.pi / 180) * min(aspect, 1) * zoom)
       let pitch = inclination * .pi / 180
-      let center = SIMD3(focus.x, 103, focus.y)
+      let center = SIMD3(focus.x, focusHeight, focus.y)
       let eye = center + distance * SIMD3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
       let s = 1 / tan(vertical / 2)
       let near = max(10, distance * 0.14)
-      let far: Float = 32000
+      let far = distance + 65000
       let projection = simd_float4x4(rows: [
         [s / aspect, 0, 0, 0], [0, s, 0, 0], [0, 0, far / (near - far), near * far / (near - far)],
         [0, 0, -1, 0],
@@ -144,18 +261,52 @@
       return [sin(a) * cos(e), sin(e), cos(a) * cos(e)]
     }
     var matrix: simd_float4x4 {
-      let target = SIMD3<Float>(0, 80, 0)
-      let view = mountainLookAt(eye: target + direction * 1400, target: target)
+      let target = SIMD3<Float>(0, 1000, 0)
+      let view = mountainLookAt(eye: target + direction * 16500, target: target)
       return simd_float4x4(rows: [
-        [1 / 950, 0, 0, 0], [0, 1 / 950, 0, 0], [0, 0, -1 / 2600, 0], [0, 0, 0, 1],
+        [1 / 11500, 0, 0, 0], [0, 1 / 11500, 0, 0], [0, 0, -1 / 34000, 0], [0, 0, 0, 1],
       ]) * view
     }
   }
 
+  struct PisteBadge: Equatable, Identifiable {
+    let id: Int
+    let number: String
+    let center: CGPoint
+    static let diameter: CGFloat = 24
+  }
+
   @Observable final class CeramicStudyState {
-    let camera = CameraController(), selection = SelectionState(), light = Lighting()
-    var resolution = 169
-    var width: Float = 16
+    let resort: CeramicResort
+    let camera: CameraController
+    let selection = SelectionState(), light = Lighting()
+    init(resort: CeramicResort) {
+      self.resort = resort
+      camera = CameraController(resort: resort)
+    }
+    var features: [ResortSurface.Feature] = []
+    var pisteCount = 0
+    var browsing = false
+
+    func visit(_ sector: String) {
+      if features[selection.id].sector != sector,
+        let first = features.firstIndex(where: { $0.sector == sector })
+      {
+        selection.select(first)
+      }
+      camera.frame(
+        points: features.filter { $0.sector == sector }.flatMap { $0.lines.flatMap { $0 } })
+      browsing = false
+    }
+
+    func visit(_ index: Int) {
+      selection.select(index)
+      camera.frame(features[index])
+      browsing = false
+    }
+    var badges: [PisteBadge] = []
+    var resolution = 321
+    var width: Float = 24
     var offset: Float = 0.045
     var wireframe = false
     var inspecting = false

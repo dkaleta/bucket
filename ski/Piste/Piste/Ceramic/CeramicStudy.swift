@@ -4,13 +4,61 @@
 
   struct CeramicStudy: View {
     let openMap: () -> Void
-    @State private var state = CeramicStudyState()
+    @SceneStorage("ceramic.resort") private var resort = CeramicResort.mayrhofen
+
+    var body: some View {
+      ResortMap(openMap: openMap, resort: $resort).id(resort)
+    }
+  }
+
+  private struct ResortMap: View {
+    let openMap: () -> Void
+    @Binding var resort: CeramicResort
+    @State private var state: CeramicStudyState
+
+    init(openMap: @escaping () -> Void, resort: Binding<CeramicResort>) {
+      self.openMap = openMap
+      _resort = resort
+      _state = State(initialValue: CeramicStudyState(resort: resort.wrappedValue))
+    }
 
     var body: some View {
       GeometryReader { geo in
         ZStack {
           Color(white: 0.96)
-          CeramicCanvas(state: state).ignoresSafeArea()
+          CeramicCanvas(state: state)
+            .overlay {
+              ZStack(alignment: .topLeading) {
+                Color.clear
+                ForEach(state.badges) { badge in
+                  let selected = badge.id == state.selection.id
+                  let material = state.selection.materials[badge.id]
+                  Group {
+                    if badge.number == "lift" {
+                      Image(systemName: "cablecar.fill")
+                    } else if badge.number == "flag" {
+                      Image(systemName: "flag.fill")
+                    } else {
+                      Text(verbatim: badge.number)
+                    }
+                  }
+                  .font(.system(size: 13, weight: .bold, design: .rounded))
+                  .monospacedDigit()
+                  .foregroundStyle(material.badgeInk(active: selected))
+                  .frame(width: PisteBadge.diameter, height: PisteBadge.diameter)
+                  .background(
+                    selected ? material.selected : material.idle,
+                    in: Circle()
+                  )
+                  .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }
+                  .shadow(color: .black.opacity(0.16), radius: 1.5, y: 1)
+                  .position(badge.center)
+                }
+              }
+              .allowsHitTesting(false)
+              .accessibilityHidden(true)
+            }
+            .ignoresSafeArea()
           if let failure = state.failure {
             ContentUnavailableView(
               "Mountain unavailable", systemImage: "mountain.2", description: Text(failure))
@@ -23,7 +71,32 @@
                 Image(systemName: "map").frame(width: 40, height: 40).contentShape(Rectangle())
               }
               .accessibilityLabel("Open piste map")
-              Text("Piste study").font(.system(.title2, design: .serif, weight: .medium))
+              VStack(alignment: .leading, spacing: 3) {
+                Menu {
+                  Picker("Ski area", selection: $resort) {
+                    ForEach(CeramicResort.allCases, id: \.self) { area in
+                      Text(verbatim: area.name).tag(area)
+                    }
+                  }
+                } label: {
+                  HStack(spacing: 5) {
+                    Text(verbatim: state.resort.header)
+                      .font(.system(.title2, design: .serif, weight: .medium))
+                    Image(systemName: "chevron.down").font(.caption.weight(.semibold))
+                  }
+                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                .foregroundStyle(.primary)
+                .accessibilityLabel("Choose ski area").accessibilityValue(state.resort.name)
+                HStack(spacing: 5) {
+                  Path { line in
+                    line.move(to: CGPoint(x: 0, y: 1))
+                    line.addLine(to: CGPoint(x: 22, y: 1))
+                  }.stroke(style: StrokeStyle(lineWidth: 2, dash: [4, 3])).frame(
+                    width: 22, height: 2)
+                  Text("Ski lift").font(.caption)
+                }.foregroundStyle(.secondary)
+              }
               Spacer()
               Button {
                 state.camera.reset()
@@ -69,16 +142,99 @@
                   Rectangle())
               }.accessibilityLabel("Zoom in")
             }.padding(.horizontal, 8).background(.regularMaterial, in: Capsule())
-            Picker(
-              "Selected piste",
-              selection: Binding(get: { state.selection.id }, set: { state.selection.select($0) })
-            ) {
-              ForEach(0..<3) { i in Text("Piste \(i+1)").tag(i) }
-            }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 325)
-              .padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+            if state.ready {
+              Button {
+                state.browsing = true
+              } label: {
+                HStack(spacing: 8) {
+                  Image(systemName: "list.bullet")
+                  Text(state.features[state.selection.id].title).lineLimit(1)
+                  if state.features[state.selection.id].location != nil {
+                    Text("Area only").font(.caption).foregroundStyle(.secondary)
+                  }
+                  Image(systemName: "chevron.up.chevron.down").font(.caption2)
+                }.font(.subheadline.weight(.medium))
+                  .padding(.horizontal, 14).padding(.vertical, 9)
+                  .background(.regularMaterial, in: Capsule())
+              }.accessibilityLabel("Browse pistes and lifts")
+                .accessibilityValue(state.features[state.selection.id].title)
+            }
           }.buttonStyle(.plain).padding(.horizontal, 16).padding(.vertical, 8)
         }
       }.tint(.gray).preferredColorScheme(.light)
+        .sheet(isPresented: Bindable(state).browsing) { ResortDirectory(state: state) }
+    }
+  }
+
+  private struct ResortDirectory: View {
+    let state: CeramicStudyState
+    @State private var lifts = false
+    @State private var search = ""
+    private var sectors: [String] {
+      state.features.reduce(into: []) { seen, feature in
+        if !seen.contains(feature.sector) { seen.append(feature.sector) }
+      }
+    }
+
+    var body: some View {
+      NavigationStack {
+        VStack(spacing: 8) {
+          Picker("Features", selection: $lifts) {
+            Text("Pistes").tag(false)
+            Text("Lifts").tag(true)
+          }.pickerStyle(.segmented)
+          TextField("Search by number, name or mountain", text: $search).autocorrectionDisabled()
+            .textFieldStyle(
+              .roundedBorder)
+        }.padding(.horizontal)
+        List {
+          ForEach(sectors, id: \.self) { sector in
+            let matches = state.features.indices.filter { i in
+              let feature = state.features[i]
+              return (i >= state.pisteCount) == lifts && feature.sector == sector
+                && (search.isEmpty
+                  || (feature.title + " " + sector).localizedStandardContains(search))
+            }
+            if !matches.isEmpty {
+              Section {
+                if search.isEmpty {
+                  Button("Show mountain on map") { state.visit(sector) }
+                    .accessibilityLabel("Show " + sector + " on map")
+                }
+                ForEach(matches, id: \.self) { i in
+                  Button {
+                    state.visit(i)
+                  } label: {
+                    HStack {
+                      if let difficulty = state.features[i].difficulty {
+                        Circle().fill(state.selection.materials[i].idle)
+                          .frame(width: 9, height: 9)
+                          .accessibilityLabel(difficulty.label)
+                      }
+                      Text(state.features[i].title)
+                      Spacer()
+                      if state.features[i].location != nil {
+                        Text("Area only").font(.caption).foregroundStyle(.secondary)
+                      }
+                      if i == state.selection.id { Image(systemName: "checkmark") }
+                    }.contentShape(Rectangle())
+                  }.buttonStyle(.plain).accessibilityIdentifier("resort-feature-\(i)")
+                }
+              } header: {
+                Text(sector)
+              }
+            }
+          }
+        }.navigationTitle(state.resort.name)
+          .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+              Button("Done") { state.browsing = false }
+            }
+          }
+      }
+      #if os(macOS)
+        .frame(minWidth: 360, minHeight: 430)
+      #endif
     }
   }
 
@@ -111,18 +267,26 @@
             Text(String(format: "%.0f FPS", state.fps))
             Text(state.gpuMS.map { String(format: "%.1f ms GPU", $0) } ?? "GPU —")
           }.monospacedDigit()
+          HStack(spacing: 12) {
+            ForEach(PisteDifficulty.allCases, id: \.self) { grade in
+              HStack(spacing: 4) {
+                Circle().fill(grade.material.idle).frame(width: 9, height: 9)
+                Text(grade.label)
+              }
+            }
+          }
           Text("Terrain grid")
           Picker("Terrain grid", selection: $state.resolution) {
-            ForEach([97, 169, 257], id: \.self) { Text("\($0)²").tag($0) }
+            ForEach([169, 321, 513], id: \.self) { Text("\($0)²").tag($0) }
           }.pickerStyle(.segmented).labelsHidden()
-          slider("Piste width", $previewWidth, 7...30, String(format: "%.1f m", previewWidth)) {
+          slider("Piste width", $previewWidth, 14...80, String(format: "%.1f m", previewWidth)) {
             editing in
             if !editing { state.width = previewWidth }
           }
           slider(
             "Surface offset", $state.offset, 0...0.5, String(format: "%.0f cm", state.offset * 100))
           HStack {
-            Text("Piste \(selected+1) material")
+            Text("Map color")
             Spacer()
             ColorPicker(
               "Idle",
@@ -152,6 +316,21 @@
           #else
             Text("Drag to rotate and tilt. Drag with two fingers to pan, or pinch to zoom.")
           #endif
+          Divider()
+          Link(
+            "Terrain · Land Tirol, CC BY 4.0",
+            destination: URL(string: "https://creativecommons.org/licenses/by/4.0/")!)
+          if state.resort == .zellGerlos {
+            Link(
+              "Border terrain · Copernicus DEM GLO-30",
+              destination: URL(
+                string:
+                  "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM"
+              )!)
+          }
+          Link(
+            "Pistes and lifts · © OpenStreetMap contributors, ODbL",
+            destination: URL(string: "https://www.openstreetmap.org/copyright")!)
         }.font(.caption).padding(15)
       }.onAppear { previewWidth = state.width }
     }

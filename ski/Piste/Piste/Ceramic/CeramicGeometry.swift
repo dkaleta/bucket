@@ -3,8 +3,16 @@
   import Foundation
 
   nonisolated struct MountainVertex: Sendable {
-    var point: SIMD3<Float>
+    var positionAndContour: SIMD4<Float>
     var normalAO: SIMD4<Float>
+    var point: SIMD3<Float> {
+      SIMD3(positionAndContour.x, positionAndContour.y, positionAndContour.z)
+    }
+
+    init(point: SIMD3<Float>, normalAO: SIMD4<Float>, contour: Float = 0) {
+      positionAndContour = .init(point, contour)
+      self.normalAO = normalAO
+    }
   }
 
   nonisolated struct MountainMeshData: Sendable {
@@ -12,50 +20,68 @@
     var indices: [UInt32] = []
   }
 
+  nonisolated enum PisteDifficulty: String, Decodable, CaseIterable, Sendable {
+    case easy, medium, difficult
+  }
+
+  nonisolated struct ResortSurface: Decodable, Sendable {
+    struct Feature: Decodable, Sendable {
+      let number: String?
+      let name: String
+      let sector: String
+      let lines: [[SIMD2<Float>]]
+      let location: SIMD2<Float>?
+      let labelSites: [SIMD2<Float>]?
+      let practiceArea: Bool?
+      let difficulty: PisteDifficulty?
+      func ribbonWidth(_ pisteWidth: Float) -> Float {
+        if practiceArea == true { return min(14, pisteWidth * 0.5) }
+        return isConnector ? pisteWidth * 0.56 : pisteWidth
+      }
+      var isConnector: Bool { name == "Connecting pistes" }
+      var title: String {
+        guard let number, !number.isEmpty, name != "Piste " + number else { return name }
+        return number + " · " + name
+      }
+    }
+    let halfExtent: Float
+    let resolution: Int
+    let decimeters: [Int16]
+    let surveyMask: Data?
+    let datumMeters: Float
+    let lifts: [Feature]
+    let runs: [Feature]
+
+    func height(at point: SIMD2<Float>) -> Float {
+      let uv = (point + halfExtent) * (Float(resolution - 1) / (2 * halfExtent))
+      let x = min(resolution - 2, max(0, Int(floor(uv.x))))
+      let z = min(resolution - 2, max(0, Int(floor(uv.y))))
+      let a = uv.x - Float(x)
+      let b = uv.y - Float(z)
+      let idx = z * resolution + x
+      let top = Float(decimeters[idx]) * (1 - a) + Float(decimeters[idx + 1]) * a
+      let bottom =
+        Float(decimeters[idx + resolution]) * (1 - a) + Float(decimeters[idx + resolution + 1]) * a
+      return (top * (1 - b) + bottom * b) * 0.1
+    }
+  }
+
   nonisolated struct TerrainMesh: Sendable {
-    static let halfExtent: Float = 670
+    let halfExtent: Float
     let resolution: Int
     let spacing: Float
     let data: MountainMeshData
 
-    // World coordinates are metres. +Y is up and the long skiable face looks toward +Z.
-    static func elevation(_ point: SIMD2<Float>) -> Float {
-      let x = point.x + 38
-      let z = point.y + 107
-      let a = atan2(x, z)
-      let radius = hypot(x, z)
-      let influence = min(radius / 105, 1)
-      let side = sin(3 * a + radius * 0.0028 + 0.36) + 0.46 * cos(5 * a - radius * 0.0036 + 0.4)
-      let length: Float = 438 + 73 * cos(a) + influence * (49 * side + 21 * cos(2 * a - 0.65))
-      let r = radius / length
-      guard r < 1 else { return 0 }
-      let broad = sqrt(r * r + 0.0019) - sqrt(Float(0.0019))
-      let flank = pow(max(0, 1 - broad / (sqrt(Float(1.0019)) - sqrt(Float(0.0019)))), 1.65)
-      // Folded buttresses and broad snow bowls lose relief at both summit and foot.
-      let envelope = pow(sin(.pi * r), 1.38)
-      let fold = cos(4 * a + r * 2.5 - 0.45) + 0.5 * cos(7 * a - r * 3.6 + 1.1)
-      let shoulder = 21 * exp(-pow((r - 0.43) / 0.18, 2)) * (0.45 + 0.55 * cos(3 * a - 0.7))
-      // Swept crests divide the ski face into three bowls. Broad lateral
-      // shoulders break the conical silhouette without adding another summit.
-      func crest(_ bearing: Float, _ sharpness: Float) -> Float {
-        exp(sharpness * (cos(a - bearing) - 1))
-      }
-      let west = 62 * crest(-0.63 + 0.36 * sin(4.5 * r), 48)
-      let east = 77 * crest(0.63 - 0.23 * sin(5 * r), 41)
-      let back = 56 * crest(2.1 + 0.41 * r, 19) + 42 * crest(-2.18 - 0.32 * r, 27)
-      let ledge = exp(-pow((r - 0.41) / 0.22, 2)) * (62 * crest(-1.38, 9) + 47 * crest(1.46, 13))
-      return max(0, 336 * flank + envelope * (18 * fold + shoulder + west + east + back + ledge))
-    }
-
-    init(_ resolution: Int) {
+    init(_ resolution: Int, surface: ResortSurface) {
       self.resolution = resolution
-      let step = 2 * Self.halfExtent / Float(resolution - 1)
+      halfExtent = surface.halfExtent
+      let step = 2 * halfExtent / Float(resolution - 1)
       spacing = step
       var heights = [Float](repeating: 0, count: resolution * resolution)
       for j in 0..<resolution {
         for i in 0..<resolution {
-          let p = SIMD2(Float(i) * step, Float(j) * step) - Self.halfExtent
-          heights[j * resolution + i] = Self.elevation(p)
+          let p = SIMD2(Float(i) * step, Float(j) * step) - halfExtent
+          heights[j * resolution + i] = surface.height(at: p)
         }
       }
       func h(_ i: Int, _ j: Int) -> Float {
@@ -82,10 +108,19 @@
             }
             blocked += horizon * horizon / (1 + horizon * horizon)
           }
+          let sourceRow = Int(
+            (Double(j * (surface.resolution - 1)) / Double(resolution - 1)).rounded())
+          let sourceCol = Int(
+            (Double(i * (surface.resolution - 1)) / Double(resolution - 1)).rounded())
+          let bit = sourceRow * surface.resolution + sourceCol
+          let hasSurvey =
+            surface.surveyMask.map {
+              bit / 8 < $0.count && ($0[bit / 8] & (1 << (bit % 8))) != 0
+            } ?? false
           mesh.vertices.append(
             .init(
-              point: [Float(i) * step - Self.halfExtent, y, Float(j) * step - Self.halfExtent],
-              normalAO: .init(normal, 1 - blocked / 8)))
+              point: [Float(i) * step - halfExtent, y, Float(j) * step - halfExtent],
+              normalAO: .init(normal, 1 - blocked / 8), contour: hasSurvey ? 1 : 0))
           if i + 1 < resolution && j + 1 < resolution {
             let a = UInt32(j * resolution + i)
             let d = a + UInt32(resolution)
@@ -110,13 +145,24 @@
       data = mesh
     }
 
-    func grid(_ point: SIMD2<Float>) -> SIMD2<Float> { (point + Self.halfExtent) / spacing }
+    func grid(_ point: SIMD2<Float>) -> SIMD2<Float> { (point + halfExtent) / spacing }
 
     func sample(at p: SIMD2<Float>) -> MountainVertex {
       let uv = grid(p)
       let i = Int(floor(uv.x))
       let j = Int(floor(uv.y))
       return sample(uv, i: i, j: j, upper: uv.y - Float(j) > uv.x - Float(i))
+    }
+
+    func isVisible(from eye: SIMD3<Float>, to anchor: SIMD3<Float>) -> Bool {
+      let ray = eye - anchor
+      let steps = max(1, Int(ceil(simd_length(SIMD2(ray.x, ray.z)) / (spacing * 0.5))))
+      for i in 1..<steps {
+        let p = anchor + ray * (Float(i) / Float(steps))
+        if abs(p.x) >= halfExtent || abs(p.z) >= halfExtent { break }
+        if sample(at: [p.x, p.z]).point.y > p.y + 0.2 { return false }
+      }
+      return true
     }
 
     // Walk an exact surface distance. Vertical/horizontal grid lines and the
@@ -162,37 +208,15 @@
       let wc = upper ? u : v
       return .init(
         point: a.point + wb * (b.point - a.point) + wc * (c.point - a.point),
-        normalAO: a.normalAO + wb * (b.normalAO - a.normalAO) + wc * (c.normalAO - a.normalAO))
+        normalAO: a.normalAO + wb * (b.normalAO - a.normalAO) + wc * (c.normalAO - a.normalAO),
+        contour: a.positionAndContour.w + wb * (b.positionAndContour.w - a.positionAndContour.w)
+          + wc * (c.positionAndContour.w - a.positionAndContour.w))
     }
   }
 
-  nonisolated struct PisteGeometry: Sendable {
-    let id: Int
-    let data: MountainMeshData
-
-    // Surveying the procedural surface gives each run an uninterrupted descent.
-    // Curvature stays gentle enough to accommodate even the widest inspector setting.
-    private static let courses:
-      [(
-        start: Float, end: Float, bearing: Float, sweep: Float,
-        turns: Float, phase: Float, drift: Float
-      )] = [
-        (69.3, 474.2, -0.815, 0.223, 9.25, -1.763, 0.185),
-        (34.5, 508.3, -0.108, 0.186, 10.39, -1.454, -0.140),
-        (36.8, 467.7, 0.829, 0.182, 9.64, 2.152, -0.134),
-      ]
-    static func center(_ id: Int, _ t: Float) -> SIMD2<Float> {
-      let c = courses[id]
-      let r = c.start + (c.end - c.start) * t
-      let a = c.bearing + c.sweep * sin(t * c.turns + c.phase) + c.drift * (t - 0.5)
-      return SIMD2(-38, -107) + r * SIMD2(sin(a), cos(a))
-    }
-
-    init(id: Int, width: Float, terrain: TerrainMesh) {
-      self.id = id
-      var mesh = MountainMeshData()
-      // Clip the ribbon footprint to every underlying terrain triangle. Even at the
-      // coarsest grid, its interior and edges lie on the same planes as the mountain.
+  nonisolated extension MountainMeshData {
+    // Clip each painted footprint to the faces of the active terrain grid.
+    mutating func drape(_ outline: [SIMD2<Float>], on terrain: TerrainMesh) {
       func clip(_ polygon: [SIMD2<Float>], normal: SIMD2<Float>, limit: Float) -> [SIMD2<Float>] {
         guard var last = polygon.last else { return [] }
         var previous = simd_dot(last, normal) - limit
@@ -208,59 +232,99 @@
         }
         return result
       }
-      func place(_ outline: [SIMD2<Float>]) {
-        let poly = outline.map(terrain.grid)
-        let low = poly.reduce(poly[0], simd_min)
-        let high = poly.reduce(poly[0], simd_max)
-        for j in Int(floor(low.y))...Int(floor(high.y)) {
-          for i in Int(floor(low.x))...Int(floor(high.x)) {
-            guard i >= 0 && j >= 0 && i + 1 < terrain.resolution && j + 1 < terrain.resolution
-            else { continue }
-            var cell = clip(poly, normal: [1, 0], limit: Float(i))
-            cell = clip(cell, normal: [-1, 0], limit: -Float(i + 1))
-            cell = clip(cell, normal: [0, 1], limit: Float(j))
-            cell = clip(cell, normal: [0, -1], limit: -Float(j + 1))
-            guard cell.count >= 3 else { continue }
-            for upper in [false, true] {
-              let sign: Float = upper ? 1 : -1
-              let piece = clip(cell, normal: sign * SIMD2(-1, 1), limit: sign * Float(j - i))
-              guard piece.count >= 3 else { continue }
-              let first = UInt32(mesh.vertices.count)
-              for p in piece { mesh.vertices.append(terrain.sample(p, i: i, j: j, upper: upper)) }
-              for k in 2..<piece.count {
-                mesh.indices += [first, first + UInt32(k - 1), first + UInt32(k)]
-              }
+
+      let poly = outline.map(terrain.grid)
+      let low = poly.reduce(poly[0], simd_min)
+      let high = poly.reduce(poly[0], simd_max)
+      for j in Int(floor(low.y))...Int(floor(high.y)) {
+        for i in Int(floor(low.x))...Int(floor(high.x)) {
+          guard i >= 0 && j >= 0 && i + 1 < terrain.resolution && j + 1 < terrain.resolution
+          else { continue }
+          var cell = clip(poly, normal: [1, 0], limit: Float(i))
+          cell = clip(cell, normal: [-1, 0], limit: -Float(i + 1))
+          cell = clip(cell, normal: [0, 1], limit: Float(j))
+          cell = clip(cell, normal: [0, -1], limit: -Float(j + 1))
+          guard cell.count >= 3 else { continue }
+          for upper in [false, true] {
+            let sign: Float = upper ? 1 : -1
+            let piece = clip(cell, normal: sign * SIMD2(-1, 1), limit: sign * Float(j - i))
+            guard piece.count >= 3 else { continue }
+            let first = UInt32(vertices.count)
+            for p in piece { vertices.append(terrain.sample(p, i: i, j: j, upper: upper)) }
+            for k in 2..<piece.count {
+              indices += [first, first + UInt32(k - 1), first + UInt32(k)]
             }
           }
         }
       }
-      var previous: (SIMD2<Float>, SIMD2<Float>)?
-      let sections = 160
-      for row in 0...sections {
-        let t = Float(row) / Float(sections)
-        let p = Self.center(id, t)
-        let along = simd_normalize(Self.center(id, t + 0.0001) - Self.center(id, t - 0.0001))
-        let n = terrain.sample(at: p).normalAO
-        let normal = simd_normalize(SIMD3(n.x, n.y, n.z))
-        let rise = -(normal.x * along.x + normal.z * along.y) / normal.y
-        let tangent = simd_normalize(SIMD3(along.x, rise, along.y))
-        let side = simd_cross(normal, tangent)
-        let across = SIMD2(side.x, side.z)
-        let pair = (
-          terrain.walk(from: p, towards: -across, metres: width * 0.5),
-          terrain.walk(from: p, towards: across, metres: width * 0.5)
-        )
-        if let previous { place([previous.0, previous.1, pair.1, pair.0]) }
-        if row == 0 || row == sections {
-          let tip = SIMD2(tangent.x, tangent.z) * (row == 0 ? -1 : 1)
-          let cap = (0...16).map { k in
-            let angle = Float(k) * Float.pi / 16
-            return terrain.walk(
-              from: p, towards: across * cos(angle) + tip * sin(angle), metres: width * 0.5)
+    }
+
+    static func liftDashes(_ lines: [[SIMD2<Float>]], on terrain: TerrainMesh) -> Self {
+      var mesh = Self()
+      let dash: Float = 38
+      let period: Float = 68
+      let halfWidth: Float = 3.7
+      for points in lines {
+        var distance: Float = 0
+        for (start, end) in zip(points, points.dropFirst()) {
+          let delta = end - start
+          let length = simd_length(delta)
+          guard length > 0 else { continue }
+          let tangent = delta / length
+          let side = SIMD2(-tangent.y, tangent.x) * halfWidth
+          // Carry the dash phase across OSM nodes, including short station segments.
+          var mark = floor(distance / period) * period
+          while mark < distance + length {
+            let lower = max(mark - distance, 0)
+            let upper = min(mark + dash - distance, length)
+            if lower < upper {
+              let a = start + tangent * lower
+              let b = start + tangent * upper
+              mesh.drape([a - side, a + side, b + side, b - side], on: terrain)
+            }
+            mark += period
           }
-          place(cap)
+          distance += length
         }
-        previous = pair
+      }
+      return mesh
+    }
+  }
+
+  nonisolated struct PisteGeometry: Sendable {
+    let data: MountainMeshData
+
+    init(lines: [[SIMD2<Float>]], width: Float, terrain: TerrainMesh) {
+      var mesh = MountainMeshData()
+      for points in lines where points.count >= 2 {
+        var previous: (SIMD2<Float>, SIMD2<Float>)?
+        let sections = points.count - 1
+        for (row, p) in points.enumerated() {
+          let direction = points[min(sections, row + 1)] - points[max(0, row - 1)]
+          guard simd_length_squared(direction) > 0.0001 else { continue }
+          let along = simd_normalize(direction)
+          let n = terrain.sample(at: p).normalAO
+          let normal = simd_normalize(SIMD3(n.x, n.y, n.z))
+          let rise = -(normal.x * along.x + normal.z * along.y) / normal.y
+          let tangent = simd_normalize(SIMD3(along.x, rise, along.y))
+          let side = simd_cross(normal, tangent)
+          let across = SIMD2(side.x, side.z)
+          let pair = (
+            terrain.walk(from: p, towards: -across, metres: width * 0.5),
+            terrain.walk(from: p, towards: across, metres: width * 0.5)
+          )
+          if let previous { mesh.drape([previous.0, previous.1, pair.1, pair.0], on: terrain) }
+          if row == 0 || row == sections {
+            let tip = SIMD2(tangent.x, tangent.z) * (row == 0 ? -1 : 1)
+            let cap = (0...16).map { k in
+              let angle = Float(k) * Float.pi / 16
+              return terrain.walk(
+                from: p, towards: across * cos(angle) + tip * sin(angle), metres: width * 0.5)
+            }
+            mesh.drape(cap, on: terrain)
+          }
+          previous = pair
+        }
       }
       data = mesh
     }
