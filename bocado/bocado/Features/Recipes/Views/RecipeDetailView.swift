@@ -2,23 +2,35 @@ import SwiftUI
 
 struct RecipeDetailView: View {
     let recipe: RecipeDetailViewModel
+    var poster: RecipePoster?
 
-    @Environment(\.dismiss) private var dismiss
+    private var ink: Color { poster?.foreground ?? KitchenTheme.ink }
+    private var paper: Color { poster?.background ?? KitchenTheme.paper }
+    private var muted: Color { poster?.foreground.opacity(0.78) ?? KitchenTheme.muted }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                RecipePhoto(recipe: recipe, height: 230)
-                    .clipShape(.rect(cornerRadius: 20))
-
-                KitchenHeading(title: Text(recipe.name), subtitle: recipe.summary)
+                if let poster {
+                    RecipePosterCover(poster: poster)
+                        .accessibilityElement()
+                        .accessibilityLabel(recipe.name)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(recipe.summary)
+                        .font(.title3.weight(.medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    RecipePhoto(recipe: recipe, height: 230)
+                        .clipShape(.rect(cornerRadius: 20))
+                    KitchenHeading(title: Text(recipe.name), subtitle: recipe.summary)
+                }
 
                 HStack(spacing: 18) {
                     Label("\(recipe.minutes) min", systemImage: "clock")
                     Label("2 servings", systemImage: "person.2")
                 }
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(KitchenTheme.muted)
+                .foregroundStyle(muted)
 
                 if let method = recipe.record.method {
                     VStack(alignment: .leading, spacing: 0) {
@@ -53,30 +65,77 @@ struct RecipeDetailView: View {
                     ProgressView("Writing your recipe…").padding(.vertical)
                 }
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
+            .padding(.top, poster == nil ? 24 : 0)
             .frame(maxWidth: 600)
             .frame(maxWidth: .infinity)
         }
         .onAppear { Task { await recipe.loadMethod() } }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            HStack {
-                Spacer()
-                Button("Done") { dismiss() }
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 44)
-            }
-            .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity)
-            .background(KitchenTheme.paper)
-        }
-        .foregroundStyle(KitchenTheme.ink)
-        .background(KitchenTheme.paper.ignoresSafeArea())
+        .foregroundStyle(ink)
+        .tint(ink)
+        .background(paper.ignoresSafeArea())
+        #if !os(macOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        #endif
     }
 
-    private func sectionTitle(_ title: String) -> some View {
-        Text(title)
-            .font(.system(.title2, design: .serif, weight: .semibold))
-            .accessibilityAddTraits(.isHeader)
+    @ViewBuilder private func sectionTitle(_ title: String) -> some View {
+        if poster != nil {
+            Text(title.uppercased())
+                .font(.tanker(size: 30, relativeTo: .title2))
+                .accessibilityLabel(title)
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            Text(title)
+                .font(.system(.title2, design: .serif, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+/// Oversized title above the dish, which sits on a disc of the accent colour.
+struct RecipePosterCover: View {
+    let poster: RecipePoster
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Text(poster.title.uppercased())
+                .font(.tanker(size: 400))
+                .minimumScaleFactor(0.02)
+                .lineLimit(1)
+                .foregroundStyle(poster.foreground)
+                .frame(maxWidth: .infinity)
+
+            ZStack(alignment: .bottom) {
+                Circle()
+                    .fill(poster.accent)
+                    .scaleEffect(0.76, anchor: .top)
+                Image(poster.illustration)
+                    .resizable()
+                    .scaledToFit()
+                    .scaleEffect(0.92, anchor: .bottom)
+            }
+            .aspectRatio(1, contentMode: .fit)
+        }
+    }
+}
+
+/// Stands in for the network services where every recipe is already complete.
+nonisolated struct OfflineKitchen: RecipeGenerating, ImageGenerating {
+    func ideas(for foods: [PantryFood], previous: [String]) async throws -> [RecipeIdea] { [] }
+    func method(for recipe: RecipeRecord) async throws -> RecipeMethod { throw KitchenError("This recipe has no method.") }
+    func generate(prompt: String, transparent: Bool, maxPixels: Int) async throws -> Data { Data() }
+}
+
+#Preview("Ramen poster") {
+    let dish = PosterDish.samples[0]
+    NavigationStack {
+        Color.clear.navigationDestination(isPresented: .constant(true)) {
+            RecipeDetailView(recipe: RecipeDetailViewModel(record: dish.record, generator: OfflineKitchen(),
+                                                           images: OfflineKitchen(), didUpdate: {}),
+                             poster: dish.poster)
+        }
     }
 }

@@ -55,3 +55,8 @@ final class RecipeDetailViewModel: Identifiable {
         } catch { if !Task.isCancelled { methodError = error.localizedDescription } }
     }
 }
+
+extension RecipeDetailViewModel: Hashable {
+    nonisolated static func == (lhs: RecipeDetailViewModel, rhs: RecipeDetailViewModel) -> Bool { lhs.id == rhs.id }
+    nonisolated func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}

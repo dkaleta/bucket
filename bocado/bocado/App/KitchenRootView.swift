@@ -7,8 +7,6 @@ import UIKit
 
 struct KitchenRootView: View {
     @State private var tab: KitchenTab = .recipes
-    @State private var recipeID: RecipeDetailViewModel.ID?
-    @State private var openRecipe: RecipeDetailViewModel?
     private let dependencies: AppContainer
     @State private var pantry: PantryViewModel
     private let recipes: RecipesViewModel
@@ -38,9 +36,6 @@ struct KitchenRootView: View {
         }
         .foregroundStyle(KitchenTheme.ink)
         .tint(KitchenTheme.ink)
-        .sheet(item: $openRecipe) { recipe in
-            RecipeDetailView(recipe: recipe)
-        }
         .preferredColorScheme(.light)
         .task { pantry.icons.start() }
     }
@@ -88,49 +83,13 @@ struct KitchenRootView: View {
     @ViewBuilder private func destination(_ item: KitchenTab) -> some View {
         switch item {
         case .recipes:
-            GeometryReader { geometry in
-                RecipeCarousel(width: min(geometry.size.width, 760), recipeID: $recipeID,
-                               isActive: tab == .recipes, openPantry: { tab = .pantry },
-                               openRecipe: { openRecipe = $0 }, shelf: recipes)
-            }
-            .safeAreaInset(edge: .top, spacing: 0) { phoneHeader }
-            .background(KitchenTheme.paper)
+            RecipePosterShelf()
         case .pantry:
             PantryView(model: pantry, makeScan: { dependencies.scanViewModel($0) })
                 .background(KitchenTheme.surface)
         case .map:
             DishMapView(state: mapState)
         }
-    }
-
-    @ViewBuilder private var phoneHeader: some View {
-        #if os(iOS)
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            wordmark
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 10)
-                .background(KitchenTheme.paper)
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(KitchenTheme.line).frame(height: 1)
-                }
-        }
-        #endif
-    }
-
-    private var wordmark: some View {
-        HStack(spacing: 9) {
-            Image(systemName: "fork.knife")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(KitchenTheme.cream)
-                .frame(width: 34, height: 34)
-                .background(KitchenTheme.ink, in: Circle())
-                .accessibilityHidden(true)
-            Text("bocado")
-                .font(.system(.title, design: .serif, weight: .bold))
-                .tracking(-1.2)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
 

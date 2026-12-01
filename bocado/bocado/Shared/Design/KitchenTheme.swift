@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 
 enum KitchenTheme {
@@ -37,4 +38,18 @@ struct KitchenHeading: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+extension Font {
+    /// Tanker (Fontshare) display face, used for poster titles.
+    static func tanker(size: CGFloat, relativeTo style: TextStyle = .largeTitle) -> Font {
+        .custom(tankerName, size: size, relativeTo: style)
+    }
+
+    private static let tankerName: String = {
+        if let url = Bundle.main.url(forResource: "Tanker-Regular", withExtension: "otf") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        return "Tanker-Regular"
+    }()
 }
