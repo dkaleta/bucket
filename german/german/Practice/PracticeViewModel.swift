@@ -21,10 +21,15 @@ final class PracticeViewModel {
     private var pendingBatch = false
     private var didAttemptInitialBatch = false
     var needsMainBatch: Bool { sessions.isEmpty || (sessions.count == 1 && sessions[0].kind == .legacy) }
-    var mainBatchActionTitle: String { pendingBatch ? "Retry preparing 10 questions" : "Prepare 10 questions" }
+    var mainBatchActionTitle: String {
+        if mode == .story { return pendingBatch ? "Retry writing a story" : "Write a story" }
+        return pendingBatch ? "Retry preparing 10 questions" : "Prepare 10 questions"
+    }
     var hasQuestion: Bool { !sessions.isEmpty }
     var showsGeneration: Bool { preparingMain || preparingTag != nil || preparingCustom != nil }
+    let mode: PracticeMode
     private let generator: any LessonGenerating
+    private let storyGenerator: any StoryGenerating
     private var sessionStore: PracticeSessionStore?
     private var saveTask: Task<Void, Never>?
     private var generationTask: Task<Void, Never>?
@@ -61,23 +66,52 @@ final class PracticeViewModel {
     var tags: [LessonTag] { sentence.tagIDs.compactMap(LessonTag.find) }
     var progress: String { "\(index + 1) / \(sessions.last!.questions.count)" }
     var isLast: Bool { index == sessions.last!.questions.count - 1 }
+
+    struct StoryParagraph {
+        let number: Int
+        let count: Int
+        let sentences: [PracticeSentence]
+        /// Offset of the sentence being translated within `sentences`.
+        let active: Int
+    }
+    /// The paragraph around the current sentence, when the current session is a story.
+    var storyParagraph: StoryParagraph? {
+        guard let session = sessions.last, let sizes = session.paragraphs else { return nil }
+        var start = 0
+        for (number, size) in sizes.enumerated() {
+            if index < start + size, start + size <= session.questions.count {
+                return StoryParagraph(number: number + 1, count: sizes.count,
+                                      sentences: Array(session.questions[start..<start + size]), active: index - start)
+            }
+            start += size
+        }
+        return nil
+    }
+    var nextTitle: String {
+        if isLast { return parentTitle.map { "Return to \($0)" } ?? (mode == .story ? "Next story" : "Next 10 questions") }
+        if let paragraph = storyParagraph, paragraph.active == paragraph.sentences.count - 1 { return "Next paragraph" }
+        return "Next"
+    }
     var canCheck: Bool {
         hasQuestion && !showsGeneration && (phase == .idle || phase == .ready)
             && !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    init(credentials: any CredentialStoring, grader: any Grading,
+    init(mode: PracticeMode = .sentences, credentials: any CredentialStoring, grader: any Grading,
          defaults: UserDefaults = .standard,
          generator: (any LessonGenerating)? = nil,
+         storyGenerator: (any StoryGenerating)? = nil,
          sessionStore: PracticeSessionStore? = nil, makeTranscriber: @escaping () -> any Transcribing) {
         self.credentials = credentials
         self.grader = grader
         self.defaults = defaults
+        self.mode = mode
         self.generator = generator ?? OpenAILessonGenerator()
+        self.storyGenerator = storyGenerator ?? OpenAIStoryGenerator()
         self.sessionStore = sessionStore
         self.makeTranscriber = makeTranscriber
         index = min(max(defaults.integer(forKey: "practice.sentenceIndex"), 0), Sentences.all.count - 1)
-        if defaults.object(forKey: "practice.sentenceIndex") != nil {
+        if mode == .sentences, defaults.object(forKey: "practice.sentenceIndex") != nil {
             sessions = [PracticeSession(title: "German practice", questions: Sentences.all, index: index, kind: .legacy)]
         }
         do {
@@ -159,7 +193,8 @@ final class PracticeViewModel {
         errorMessage = nil
         let id = attemptID
         let submittedAnswer = answer.trimmingCharacters(in: .whitespacesAndNewlines)
-        let submittedSentence = sentence
+        var submittedSentence = sentence
+        submittedSentence.context = storyParagraph?.sentences.map(\.english).joined(separator: " ")
         task = Task { [weak self] in
             guard let self else { return }
             do {
@@ -229,11 +264,19 @@ final class PracticeViewModel {
             do {
                 let key = try credentials.read(.openAI)
                 guard !key.isEmpty else { throw PracticeError(message: "Add your OpenAI API key in Settings to prepare practice questions.") }
-                let questions = try await generator.generate(request: .mixedBeginner, count: 10, excluding: excluded, apiKey: key)
-                guard generationID == id, !Task.isCancelled else { return }
-                try OpenAILessonGenerator.validate(questions, count: 10, excluding: excluded)
-                let next = PracticeSession(title: "German practice", questions: questions, kind: .mixed)
-                let history = QuestionHistory.adding(questions.map(\.english), to: recentPrompts)
+                let next: PracticeSession
+                if mode == .story {
+                    let story = try await storyGenerator.generate(excluding: recentPrompts, apiKey: key)
+                    guard generationID == id, !Task.isCancelled else { return }
+                    next = try story.session()
+                } else {
+                    let questions = try await generator.generate(request: .mixedBeginner, count: 10, excluding: excluded, apiKey: key)
+                    guard generationID == id, !Task.isCancelled else { return }
+                    try OpenAILessonGenerator.validate(questions, count: 10, excluding: excluded)
+                    next = PracticeSession(title: "German practice", questions: questions, kind: .mixed)
+                }
+                // Story titles join the history so the next story differs from earlier ones.
+                let history = QuestionHistory.adding((mode == .story ? [next.title] : []) + next.questions.map(\.english), to: recentPrompts)
                 // Persist the validated replacement before discarding the current batch.
                 try sessionStore?.save([next], recentPrompts: history)
                 cancelWork()

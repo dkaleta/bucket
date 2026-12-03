@@ -4,6 +4,9 @@ struct RecipeDetailView: View {
     let recipe: RecipeDetailViewModel
     var poster: RecipePoster?
 
+    /// Ingredients ticked off while cooking, by position in the list. Not saved.
+    @State private var checked: Set<Int> = []
+
     private var ink: Color { poster?.foreground ?? KitchenTheme.ink }
     private var paper: Color { poster?.background ?? KitchenTheme.paper }
     private var muted: Color { poster?.foreground.opacity(0.78) ?? KitchenTheme.muted }
@@ -39,10 +42,19 @@ struct RecipeDetailView: View {
                         let names = recipe.record.foods.map(\.name) + recipe.record.idea.extras
                         ForEach(Array(names.enumerated()), id: \.offset) { index, name in
                             let onHand = index < recipe.record.foods.count
-                            Label("\(method.amounts[index]) \(name)\(onHand ? "" : " · to buy")",
-                                  systemImage: onHand ? "checkmark.circle" : "cart")
-                                .font(.body)
-                                .padding(.vertical, 6)
+                            let done = checked.contains(index)
+                            Button {
+                                checked.formSymmetricDifference([index])
+                            } label: {
+                                Label("\(method.amounts[index]) \(name)\(onHand ? "" : " · to buy")",
+                                      systemImage: done ? "checkmark.circle.fill" : "circle")
+                                    .font(.body)
+                                    .opacity(done ? 0.55 : 1)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(done ? .isSelected : [])
                         }
                     }
 
@@ -102,11 +114,11 @@ struct RecipePosterCover: View {
     var body: some View {
         VStack(spacing: 10) {
             Text(poster.title.uppercased())
-                .font(.tanker(size: 400))
-                .minimumScaleFactor(0.02)
-                .lineLimit(1)
-                .foregroundStyle(poster.foreground)
+                .font(.posterTitle)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
+                .foregroundStyle(poster.foreground)
 
             ZStack(alignment: .bottom) {
                 Circle()

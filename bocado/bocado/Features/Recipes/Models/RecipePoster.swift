@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Retro editorial cover for a dish: three palette colours, a short display title and an isolated illustration.
 struct RecipePoster {
+    /// Display title, with a line break where the cover should break it.
     let title: String
     let background: Color
     let foreground: Color
@@ -34,7 +35,7 @@ struct PosterDish: Identifiable, Hashable {
 
     static let samples: [PosterDish] = [
         PosterDish(
-            "Ramen", name: "Shoyu Ramen",
+            "Shoyu\nRamen", name: "Shoyu Ramen",
             summary: "Springy noodles in a soy-seasoned broth with chashu, a jammy egg and nori.",
             minutes: 35, colors: (0xFFF0D9, 0x920C26, 0xF34C14), illustration: .ramenPoster,
             ingredients: ["Ramen noodles": "2 portions", "Pork belly": "250 g", "Eggs": "2", "Scallions": "3",
@@ -48,7 +49,7 @@ struct PosterDish: Identifiable, Hashable {
             ]
         ),
         PosterDish(
-            "Pesto", name: "Linguine al Pesto",
+            "Linguine\nal Pesto", name: "Linguine al Pesto",
             summary: "Silky linguine tossed in a bright basil pesto with pine nuts and parmesan.",
             minutes: 20, colors: (0xF1F0D8, 0x234C35, 0xA8BC42), illustration: .pestoPoster,
             ingredients: ["Linguine": "200 g", "Basil": "2 large bunches", "Pine nuts": "30 g", "Parmesan": "40 g",
@@ -62,7 +63,7 @@ struct PosterDish: Identifiable, Hashable {
             ]
         ),
         PosterDish(
-            "Tacos", name: "Carne Asada Tacos",
+            "Carne Asada\nTacos", name: "Carne Asada Tacos",
             summary: "Charred steak in warm corn tortillas with onion, cilantro and a squeeze of lime.",
             minutes: 30, colors: (0xFFF0D1, 0x9F321C, 0xF6B822), illustration: .tacosPoster,
             ingredients: ["Skirt steak": "350 g", "Corn tortillas": "6", "White onion": "½", "Cilantro": "1 small bunch",
@@ -76,7 +77,7 @@ struct PosterDish: Identifiable, Hashable {
             ]
         ),
         PosterDish(
-            "Pancakes", name: "Blueberry Pancakes",
+            "Blueberry\nPancakes", name: "Blueberry Pancakes",
             summary: "A tall, fluffy stack with butter, fresh blueberries and plenty of maple syrup.",
             minutes: 25, colors: (0xF1E7F5, 0x48266B, 0xB48BD6), illustration: .pancakesPoster,
             ingredients: ["Flour": "200 g", "Baking powder": "2 tsp", "Milk": "250 ml", "Egg": "1",
@@ -90,7 +91,7 @@ struct PosterDish: Identifiable, Hashable {
             ]
         ),
         PosterDish(
-            "Salad", name: "Greek Salad",
+            "Greek\nSalad", name: "Greek Salad",
             summary: "Ripe tomatoes, crisp cucumber and olives under a slab of feta with oregano.",
             minutes: 10, colors: (0xE8EFF5, 0x174A83, 0xE9B83E), illustration: .saladPoster,
             ingredients: ["Tomatoes": "4", "Cucumber": "1", "Red onion": "½", "Kalamata olives": "12",

@@ -20,7 +20,15 @@ struct IngredientDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                icon
+                HStack(spacing: 18) {
+                    icon
+                    Text(ingredient.name.uppercased())
+                        .font(.tanker(size: 44))
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(2)
+                        .accessibilityLabel(ingredient.name)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 details
                 photo
             }
@@ -33,7 +41,12 @@ struct IngredientDetailView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(KitchenTheme.surface)
         .navigationTitle(ingredient.name)
+        #if !os(macOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .toolbar {
+            // The poster heading in the content is the title; this keeps the bar from repeating it.
+            ToolbarItem(placement: .principal) { Color.clear.accessibilityHidden(true) }
             ToolbarItem(placement: .primaryAction) {
                 Button("Remove from pantry", systemImage: "trash", role: .destructive) {
                     confirmingRemoval = true
@@ -81,7 +94,7 @@ struct IngredientDetailView: View {
             }
         }
         .frame(width: 120, height: 120)
-        .background(KitchenTheme.fill, in: .rect(cornerRadius: 28))
+        .background(KitchenTheme.highlight, in: Circle())
         .accessibilityHidden(true)
     }
 

@@ -100,12 +100,13 @@ import Foundation
         guard [5,10,20].contains(count), questions.count == count,
               Set(questions.map { QuestionHistory.normalize($0.english) }).count == count,
               Set(questions.map(\.id)).count == count else { throw invalid }
-        for q in questions {
-            guard !QuestionHistory.normalize(q.english).isEmpty, !q.german.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  (2...4).contains(q.tagIDs.count), Set(q.tagIDs).count == q.tagIDs.count,
-                  q.tagIDs.allSatisfy({ LessonTag.find($0) != nil }),
-                  let hints = q.wordHints, hints.count == q.english.split(whereSeparator: \.isWhitespace).count,
-                  hints.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { throw invalid }
-        }
+        guard questions.allSatisfy(isValid) else { throw invalid }
+    }
+    static func isValid(_ q: PracticeSentence) -> Bool {
+        guard !QuestionHistory.normalize(q.english).isEmpty, !q.german.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              (2...4).contains(q.tagIDs.count), Set(q.tagIDs).count == q.tagIDs.count,
+              q.tagIDs.allSatisfy({ LessonTag.find($0) != nil }),
+              let hints = q.wordHints, hints.count == q.english.split(whereSeparator: \.isWhitespace).count else { return false }
+        return hints.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }

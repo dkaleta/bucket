@@ -13,21 +13,32 @@ struct ContentView: View {
         return AnswerSpeech(credentials: KeychainStore())
     }()
     @Environment(\.scenePhase) private var scenePhase
-    @State private var model: PracticeViewModel = {
+    @AppStorage("practice.mode") private var mode = PracticeMode.sentences
+    @State private var sentenceModel: PracticeViewModel = {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--lesson-preview") { return LessonPreview.model() }
         #endif
         return PracticeViewModel(credentials: KeychainStore(), grader: OpenAIGrader(), sessionStore: .standard,
                                  makeTranscriber: { ElevenLabsTranscriber() })
     }()
+    /// Story mode keeps its own story and progress, so switching modes loses nothing.
+    @State private var storyModel: PracticeViewModel = {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--lesson-preview") { return LessonPreview.storyModel() }
+        #endif
+        return PracticeViewModel(mode: .story, credentials: KeychainStore(), grader: OpenAIGrader(), sessionStore: .story,
+                                 makeTranscriber: { ElevenLabsTranscriber() })
+    }()
+    private func model(for mode: PracticeMode) -> PracticeViewModel { mode == .story ? storyModel : sentenceModel }
+    private var model: PracticeViewModel { model(for: mode) }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
                 if model.needsMainBatch {
                     Label("German practice", systemImage: "text.bubble").font(.headline)
-                    Text("Fresh practice, 10 questions at a time.").font(.title2)
-                    Text(model.errorMessage ?? "Mixed everyday topics at beginner level.")
+                    Text(mode == .story ? "A fresh story, one sentence at a time." : "Fresh practice, 10 questions at a time.").font(.title2)
+                    Text(model.errorMessage ?? (mode == .story ? "A short beginner story to translate paragraph by paragraph." : "Mixed everyday topics at beginner level."))
                         .foregroundStyle(.secondary)
                     Button(model.mainBatchActionTitle, action: model.startMainBatch)
                         .buttonStyle(.borderedProminent).disabled(model.isPreparing)
@@ -42,8 +53,8 @@ struct ContentView: View {
                         }
                         .buttonStyle(.bordered)
                         .disabled(!model.canReloadQuestions)
-                        .help("Replace this set with fresh questions")
-                        .accessibilityLabel("Reload questions")
+                        .help(model.storyParagraph != nil ? "Replace this story with a new one" : "Replace this set with fresh questions")
+                        .accessibilityLabel(model.storyParagraph != nil ? "Reload story" : "Reload questions")
                     }
                     .padding(.bottom, 16)
 
@@ -60,15 +71,20 @@ struct ContentView: View {
                     }
 
                     VStack(spacing: 0) {
-                        Text("TRANSLATE INTO GERMAN")
+                        Text(model.storyParagraph.map { "TRANSLATE THE HIGHLIGHTED SENTENCE · PARAGRAPH \($0.number) OF \($0.count)" } ?? "TRANSLATE INTO GERMAN")
                             .font(.caption.weight(.semibold))
                             .tracking(2)
                             .foregroundStyle(.secondary)
-                        SentencePromptView(sentence: model.sentence)
-                            .id("\(model.sessionID)-\(model.sentence.id)")
+                        if let paragraph = model.storyParagraph {
+                            StoryPromptView(paragraph: paragraph)
+                                .id("\(model.sessionID)-\(model.sentence.id)")
+                        } else {
+                            SentencePromptView(sentence: model.sentence)
+                                .id("\(model.sessionID)-\(model.sentence.id)")
+                        }
                     }
 
-                    CenteredWordLayout {
+                    WordFlowLayout() {
                         ForEach(model.tags) { tag in
                             Button(tag.title) { model.startLesson(tag) }
                                 .buttonStyle(.bordered)
@@ -102,7 +118,7 @@ struct ContentView: View {
                                 }
                             }
                             if model.phase == .idle || model.phase == .ready {
-                                TextField("Your German translation", text: $model.answer, axis: .vertical)
+                                TextField("Your German translation", text: Binding(get: { model.answer }, set: { model.answer = $0 }), axis: .vertical)
                                     .textFieldStyle(.plain)
                                     .lineLimit(2...5)
                                     .font(.title3)
@@ -189,13 +205,20 @@ struct ContentView: View {
         }
         .frame(minWidth: 480, minHeight: 520)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("Practice mode", selection: $mode) {
+                    ForEach(PracticeMode.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .help("Translate separate sentences, or a story one sentence at a time")
+            }
             ToolbarItem { SettingsLink { Label("Settings", systemImage: "gearshape") } }
         }
         .sheet(isPresented: Binding(get: { model.showsGeneration }, set: { if !$0 { model.cancelLesson() } })) {
             VStack(spacing: 20) {
                 if model.isPreparing {
                     ProgressView()
-                    Text(model.preparingMain ? "Preparing 10 fresh practice questions…" : model.preparingCustom != nil ? "Preparing \(model.preparingCount) questions for your custom lesson…" : "Preparing \(model.preparingCount) questions about \(model.preparingTag?.title.lowercased() ?? "this topic")…")
+                    Text(model.preparingMain ? (model.mode == .story ? "Writing a fresh story…" : "Preparing 10 fresh practice questions…") : model.preparingCustom != nil ? "Preparing \(model.preparingCount) questions for your custom lesson…" : "Preparing \(model.preparingCount) questions about \(model.preparingTag?.title.lowercased() ?? "this topic")…")
                 } else {
                     Text(model.lessonError ?? "Could not prepare the lesson.")
                     Button("Retry", action: model.retryGeneration)
@@ -206,6 +229,12 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveProgress() }
+        }
+        .onChange(of: mode) { old, new in
+            tutorContext = nil
+            speech.reset()
+            model(for: old).leave()
+            model(for: new).prepareInitialBatchIfNeeded()
         }
         .sheet(item: $tutorContext) { context in
             TutorConversationView(context: context)
@@ -304,7 +333,7 @@ struct ContentView: View {
         case .graded:
             HStack(spacing: 12) {
                 Button("Try again", action: model.retry).buttonStyle(.bordered)
-                Button(model.isLast ? model.parentTitle.map { "Return to \($0)" } ?? "Next 10 questions" : "Next", action: model.next)
+                Button(model.nextTitle, action: model.next)
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             }
@@ -321,7 +350,7 @@ private struct SentencePromptView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            CenteredWordLayout {
+            WordFlowLayout() {
                 ForEach(words) { word in
                     Text(word.english)
                         .font(.system(size: 32))
@@ -338,27 +367,84 @@ private struct SentencePromptView: View {
             .frame(maxWidth: .infinity)
             .frame(height: 150)
 
-            // Keep the hint outside the hover targets so displaying it cannot move
-            // the words or intercept the pointer and immediately dismiss itself.
-            Text(hint ?? "Hover over a word for a hint.")
-                .font(hint == nil ? .caption : .callout.weight(.medium))
-                .foregroundStyle(hint == nil ? Color.secondary : .primary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(Color.accentColor.opacity(hint == nil ? 0 : 0.1),
-                            in: RoundedRectangle(cornerRadius: 10))
-                .frame(maxWidth: .infinity, minHeight: 56)
-                .allowsHitTesting(false)
+            WordHintView(hint: hint)
         }
         .accessibilityElement(children: .contain)
     }
 }
 
-/// Wraps individual hover targets into centered lines without changing word order.
-private struct CenteredWordLayout: Layout {
-    private let spacing: CGFloat = 8
-    private let lineSpacing: CGFloat = 5
+/// Shows one story paragraph with the sentence being translated highlighted; only its words give hints.
+private struct StoryPromptView: View {
+    let paragraph: PracticeViewModel.StoryParagraph
+    @State private var hoveredWord: Int?
+
+    private var words: [SentenceWordHint] { SentenceHints.words(for: paragraph.sentences[paragraph.active]) }
+    private var hint: String? { words.first { $0.id == hoveredWord }?.german }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Words carry their own padding so the highlight runs unbroken along each line.
+            WordFlowLayout(spacing: 0, lineSpacing: 6, centered: false) {
+                ForEach(Array(paragraph.sentences.enumerated()), id: \.offset) { offset, sentence in
+                    if offset == paragraph.active {
+                        ForEach(words) { word in
+                            Text(word.english)
+                                .underline(hoveredWord == word.id)
+                                .foregroundStyle(hoveredWord == word.id ? Color.accentColor : .primary)
+                                .padding(.horizontal, 3.5)
+                                .padding(.vertical, 3)
+                                .background(Color.accentColor.opacity(0.2))
+                                .accessibilityHint(word.german)
+                                .onHover { hovering in
+                                    if hovering { hoveredWord = word.id }
+                                    else if hoveredWord == word.id { hoveredWord = nil }
+                                }
+                        }
+                    } else {
+                        ForEach(Array(sentence.english.split(whereSeparator: \.isWhitespace).enumerated()), id: \.offset) { _, word in
+                            Text(String(word))
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 3.5)
+                                .padding(.vertical, 3)
+                        }
+                    }
+                }
+            }
+            .font(.system(size: 22))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 28)
+            .padding(.bottom, 16)
+
+            WordHintView(hint: hint)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Kept outside the hover targets so displaying a hint cannot move the words
+/// or intercept the pointer and immediately dismiss itself.
+private struct WordHintView: View {
+    let hint: String?
+
+    var body: some View {
+        Text(hint ?? "Hover over a word for a hint.")
+            .font(hint == nil ? .caption : .callout.weight(.medium))
+            .foregroundStyle(hint == nil ? Color.secondary : .primary)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color.accentColor.opacity(hint == nil ? 0 : 0.1),
+                        in: RoundedRectangle(cornerRadius: 10))
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .allowsHitTesting(false)
+    }
+}
+
+/// Wraps individual hover targets into lines without changing word order.
+private struct WordFlowLayout: Layout {
+    var spacing: CGFloat = 8
+    var lineSpacing: CGFloat = 5
+    var centered = true
 
     private struct Row {
         var indices: [Int] = []
@@ -392,7 +478,7 @@ private struct CenteredWordLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = bounds.minY
         for row in rows(for: subviews, width: bounds.width) {
-            var x = bounds.midX - row.width / 2
+            var x = centered ? bounds.midX - row.width / 2 : bounds.minX
             for index in row.indices {
                 let size = subviews[index].sizeThatFits(.unspecified)
                 subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2),

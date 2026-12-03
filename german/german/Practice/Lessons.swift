@@ -73,7 +73,9 @@ struct PracticeSession: Codable {
     var kind: Kind? = nil
     var focusTagID: String? = nil
     var customRequest: CustomLessonRequest? = nil
-    enum Kind: String, Codable { case legacy, mixed, focused }
+    /// Story sessions only: the number of sentences in each paragraph.
+    var paragraphs: [Int]? = nil
+    enum Kind: String, Codable { case legacy, mixed, focused, story }
 }
 
 enum PracticeGenerationRequest {
@@ -105,6 +107,9 @@ struct CustomLessonRequest: Codable {
     static var standard: Self {
         .init(url: URL.applicationSupportDirectory.appending(path: "GermanPractice/session.json"))
     }
+    static var story: Self {
+        .init(url: URL.applicationSupportDirectory.appending(path: "GermanPractice/story.json"))
+    }
     func loadSnapshot() throws -> Snapshot? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         var snapshot = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: url))
@@ -119,7 +124,9 @@ struct CustomLessonRequest: Codable {
             let session = snapshot.sessions[index]
             guard let kind = session.kind,
                   index == 0 ? kind != .focused : kind == .focused else { throw OpenAILessonGenerator.invalid }
-            if kind != .legacy {
+            if kind == .story {
+                try Story.validate(session.questions, paragraphs: session.paragraphs ?? [])
+            } else if kind != .legacy {
                 try OpenAILessonGenerator.validate(session.questions, count: kind == .mixed ? 10 : session.questions.count)
             }
         }

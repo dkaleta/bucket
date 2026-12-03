@@ -49,6 +49,8 @@ import Foundation
         wording where possible. Give at most one short English sentence (maximum 25 words) about
         the most important improvement. Mention only an error actually present in the answer.
         Never list every error. If score is 5, tip must be null.
+        If storyContext is supplied, the sentence belongs to that passage: grade only the one sentence,
+        but expect pronouns, gender, tense, and form of address to fit the passage.
 
         Calibration examples for "My name is Anna.":
         "ich heiße anna" -> 5, "Ich heiße Anna.", tip null.
@@ -57,9 +59,9 @@ import Foundation
         "Ich heißen Anna." -> 3, "Ich heiße Anna.", tip "With ‘ich’, use ‘heiße’ instead of ‘heißen’."
         Apply the same severity distinction to all sentences, not just these examples.
         """
-        let input = try JSONSerialization.data(withJSONObject: [
-            "english": sentence.english, "referenceGerman": sentence.german, "learnerAnswer": answer
-        ], options: [.sortedKeys])
+        var fields = ["english": sentence.english, "referenceGerman": sentence.german, "learnerAnswer": answer]
+        if let context = sentence.context { fields["storyContext"] = context }
+        let input = try JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])
         let schema: [String: Any] = [
             "type": "object", "additionalProperties": false,
             "properties": [

@@ -19,13 +19,17 @@ struct PantryView: View {
         NavigationStack {
             content
                 .navigationTitle("Pantry")
-                .navigationSubtitle(ingredients.isEmpty ? "" : "\(ingredients.count) ingredients")
+                #if !os(macOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
                 .searchable(text: $model.searchText, prompt: "Search ingredients")
                 .autocorrectionDisabled()
                 .navigationDestination(item: $sourceItem) { ingredient in
                     IngredientDetailView(ingredient: ingredient, model: model, makeScan: makeScan)
                 }
                 .toolbar {
+                    // The poster heading in the content is the title; this keeps the bar from repeating it.
+                    ToolbarItem(placement: .principal) { Color.clear.accessibilityHidden(true) }
                     if !ingredients.isEmpty {
                         ToolbarItem(placement: .primaryAction) {
                             Button("Scan ingredients", systemImage: "camera.viewfinder") {
@@ -52,6 +56,8 @@ struct PantryView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                heading.padding(.horizontal, 16)
+
                 if ingredients.isEmpty {
                     emptyState.padding(.horizontal, 16)
                 } else {
@@ -83,11 +89,26 @@ struct PantryView: View {
         .background(KitchenTheme.surface)
     }
 
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("PANTRY")
+                .font(.posterTitle)
+                .accessibilityLabel("Pantry")
+                .accessibilityAddTraits(.isHeader)
+            if !ingredients.isEmpty {
+                Text("\(ingredients.count) ingredients")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(KitchenTheme.secondary)
+            }
+        }
+    }
+
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Nothing here yet")
-                    .font(.title3.weight(.semibold))
+                Text("NOTHING HERE YET")
+                    .font(.tanker(size: 30, relativeTo: .title2))
+                    .accessibilityLabel("Nothing here yet")
                 Text("Scan a shelf, spice rack or fridge to start your list.")
                     .font(.subheadline)
                     .foregroundStyle(KitchenTheme.secondary)
@@ -97,10 +118,10 @@ struct PantryView: View {
             } label: {
                 Label("Scan ingredients", systemImage: "camera.viewfinder")
                     .font(.headline)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(KitchenTheme.surface)
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(KitchenTheme.accent, in: .rect(cornerRadius: 14))
-                    .contentShape(.rect(cornerRadius: 14))
+                    .background(KitchenTheme.accent, in: Capsule())
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
         }
@@ -149,7 +170,7 @@ struct PantryView: View {
             HStack(spacing: 6) {
                 if count != nil {
                     Circle()
-                        .fill(selected ? .white : KitchenTheme.accent)
+                        .fill(KitchenTheme.highlight)
                         .frame(width: 6, height: 6)
                         .accessibilityHidden(true)
                 }
@@ -164,10 +185,10 @@ struct PantryView: View {
             .font(.footnote.weight(.semibold))
             .padding(.horizontal, 16)
             .padding(.vertical, 9)
-            .foregroundStyle(selected ? .white : KitchenTheme.text)
+            .foregroundStyle(selected ? KitchenTheme.surface : KitchenTheme.text)
             .background(selected ? KitchenTheme.text : .clear, in: Capsule())
             .overlay {
-                Capsule().strokeBorder(selected ? .clear : KitchenTheme.hairline)
+                Capsule().strokeBorder(selected ? .clear : KitchenTheme.text.opacity(0.3), lineWidth: 1.5)
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
@@ -179,8 +200,9 @@ struct PantryView: View {
     private func section(_ area: PantryArea, ingredients: [PantryIngredient]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(area.rawValue)
-                    .font(.title3.weight(.semibold))
+                Text(area.rawValue.uppercased())
+                    .font(.tanker(size: 30, relativeTo: .title2))
+                    .accessibilityLabel(area.rawValue)
                     .accessibilityAddTraits(.isHeader)
                 Text("\(ingredients.count)")
                     .font(.subheadline.monospacedDigit())
@@ -234,7 +256,7 @@ private struct IngredientRow: View {
                 }
             }
             .frame(width: 48, height: 48)
-            .background(KitchenTheme.fill, in: .rect(cornerRadius: 14))
+            .background(KitchenTheme.highlight, in: Circle())
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -242,8 +264,10 @@ private struct IngredientRow: View {
                     .font(.body.weight(.medium))
                 if ingredient.useSoon {
                     Text("Use soon")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(KitchenTheme.accent)
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(KitchenTheme.highlight, in: Capsule())
                 }
             }
             Spacer(minLength: 8)

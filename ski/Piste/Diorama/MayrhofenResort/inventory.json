@@ -1,0 +1,501 @@
+{
+  "lifts": [
+    {
+      "id": "L_70439",
+      "title": "Penkenbahn"
+    },
+    {
+      "id": "L_70440",
+      "title": "Horbergbahn"
+    },
+    {
+      "id": "L_70441",
+      "title": "Möslbahn"
+    },
+    {
+      "id": "L_70442",
+      "title": "8 SB Tappenalm"
+    },
+    {
+      "id": "L_70443",
+      "title": "6 SB Penken Express"
+    },
+    {
+      "id": "L_70444",
+      "title": "6 SB Schneekar"
+    },
+    {
+      "id": "L_70445",
+      "title": "6 SB Unterbergalm"
+    },
+    {
+      "id": "L_70446",
+      "title": "6 SB Gerent"
+    },
+    {
+      "id": "L_70447",
+      "title": "4 SB Lärchwald"
+    },
+    {
+      "id": "L_70448",
+      "title": "4 SB Sun-Jet"
+    },
+    {
+      "id": "L_70449",
+      "title": "6 SB Knorren"
+    },
+    {
+      "id": "L_70450",
+      "title": "Kombibahn"
+    },
+    {
+      "id": "L_70451",
+      "title": "Penkenkuli"
+    },
+    {
+      "id": "L_70452",
+      "title": "Babylift"
+    },
+    {
+      "id": "L_70453",
+      "title": "Mittertrett"
+    },
+    {
+      "id": "L_70454",
+      "title": "Horberg Shuttle"
+    },
+    {
+      "id": "L_70455",
+      "title": "ÜbungsLand Lärchwald"
+    },
+    {
+      "id": "L_70456",
+      "title": "ÜbungsLand Penken"
+    },
+    {
+      "id": "L_70457",
+      "title": "KinderLand Horberg"
+    },
+    {
+      "id": "L_70458",
+      "title": "ÜbungsLand Mösl"
+    },
+    {
+      "id": "L_70459",
+      "title": "Ahornbahn"
+    },
+    {
+      "id": "L_70460",
+      "title": "6 SB Ebenwald"
+    },
+    {
+      "id": "L_70461",
+      "title": "8 SB Ahorn"
+    },
+    {
+      "id": "L_70462",
+      "title": "Filzenlift"
+    },
+    {
+      "id": "L_70463",
+      "title": "Filzenalmlift"
+    },
+    {
+      "id": "L_70464",
+      "title": "Übungslift"
+    },
+    {
+      "id": "L_70465",
+      "title": "ÜbungsLand Ahorn"
+    },
+    {
+      "id": "L_70527",
+      "title": "10er Finkenberg 1"
+    },
+    {
+      "id": "L_70528",
+      "title": "8er Finkenberg 2"
+    },
+    {
+      "id": "L_70529",
+      "title": "4er Nordhang"
+    },
+    {
+      "id": "L_70530",
+      "title": "Hasenmulde I"
+    },
+    {
+      "id": "L_70531",
+      "title": "Hasenmulde II"
+    },
+    {
+      "id": "L_70532",
+      "title": "Babylift Penkenjoch"
+    },
+    {
+      "id": "L_70540",
+      "title": "6er Katzenmoos mit Bubble"
+    },
+    {
+      "id": "L_70620",
+      "title": "4er Rastkogel"
+    },
+    {
+      "id": "L_70621",
+      "title": "150er Tux"
+    },
+    {
+      "id": "L_70622",
+      "title": "6er Wanglspitz"
+    },
+    {
+      "id": "L_70623",
+      "title": "8er Horbergjoch"
+    },
+    {
+      "id": "L_70624",
+      "title": "Lämmerbichl"
+    },
+    {
+      "id": "L_70625",
+      "title": "Babylift"
+    },
+    {
+      "id": "L_70626",
+      "title": "Minilift/Zubringer 150er"
+    },
+    {
+      "id": "L_70638",
+      "title": "6er Lämmerbichl"
+    },
+    {
+      "id": "L_70649",
+      "title": "Eggalmbahn"
+    },
+    {
+      "id": "L_70650",
+      "title": "6 SB Eggalm Nord"
+    },
+    {
+      "id": "L_70651",
+      "title": "Hinterangerlift"
+    },
+    {
+      "id": "L_70652",
+      "title": "Beilspitzlift"
+    },
+    {
+      "id": "L_70653",
+      "title": "6SB Lattenalm"
+    }
+  ],
+  "slopes": [
+    {
+      "id": "R_70466",
+      "title": "10 Gerent",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70467",
+      "title": "11 Gerent",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70468",
+      "title": "12 DevilsRun",
+      "difficulty": "difficult"
+    },
+    {
+      "id": "R_70469",
+      "title": "13 Tappental",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70470",
+      "title": "14 Tappenalm",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70471",
+      "title": "15 Unterbergalm",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70472",
+      "title": "16 BlackAttack",
+      "difficulty": "difficult"
+    },
+    {
+      "id": "R_70473",
+      "title": "Rennstrecke Sun-Jet",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70474",
+      "title": "25 Albert's Penken Tour",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70475",
+      "title": "25 Penken Gschößalm",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70476",
+      "title": "26 Penken Standard",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70477",
+      "title": "27 Penken Mittlere",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70478",
+      "title": "28 Familienabfahrt",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70479",
+      "title": "29 Horberg Baby Tour",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70480",
+      "title": "31 Lärchwald",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70481",
+      "title": "32 Knorren",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70482",
+      "title": "33 Knorren",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70483",
+      "title": "33 Knorren",
+      "difficulty": "difficult"
+    },
+    {
+      "id": "R_70484",
+      "title": "34 Harakiri",
+      "difficulty": "difficult"
+    },
+    {
+      "id": "R_70485",
+      "title": "30 Skiroute Schwendau"
+    },
+    {
+      "id": "R_70486",
+      "title": "1 Ahorn Süd",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70487",
+      "title": "Ahorn Übungsgelände",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70488",
+      "title": "2 Ahorn Nord",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70489",
+      "title": "3 Ahorn Filzen",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70490",
+      "title": "Ahorn Skiweg",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70491",
+      "title": "4 Ahorn Ebenwald",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70492",
+      "title": "4a AlbertAdler Tour",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70493",
+      "title": "5 Ahorn TalAbfahrt",
+      "difficulty": "difficult"
+    },
+    {
+      "id": "R_70533",
+      "title": "45 Neurautabfahrt",
+      "difficulty": "difficult"
+    },
+    {
+      "id": "R_70534",
+      "title": "47 Katzenmoosabfahrt",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70535",
+      "title": "48 Penkenabfahrt",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70536",
+      "title": "49 Lanersteinabfahrt",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70537",
+      "title": "52 Hasenmuldenabfahrt",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70538",
+      "title": "55 Nordhangabfahrt",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70541",
+      "title": "50",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70543",
+      "title": "53",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70627",
+      "title": "60 Hoarberggrube",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70628",
+      "title": "61 Grauer Spitz",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70629",
+      "title": "62 Niederleger",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70630",
+      "title": "64 Alter Hochleger",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70631",
+      "title": "63 Zeigerspitze",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70632",
+      "title": "63",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70633",
+      "title": "67 Weit offen",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70634",
+      "title": "68 Wanglseite",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70635",
+      "title": "66 Panoramaabfahrt",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70636",
+      "title": "69 Weitental"
+    },
+    {
+      "id": "R_70637",
+      "title": "56 Gspielkopfabfahrt",
+      "difficulty": "difficult"
+    },
+    {
+      "id": "R_70639",
+      "title": "65",
+      "difficulty": "difficult"
+    },
+    {
+      "id": "R_70641",
+      "title": "67a",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70654",
+      "title": "78 Lattenalmabfahrt",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70655",
+      "title": "77a Nordabfahrt Pfanne",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70656",
+      "title": "78 Talabfahrt",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70657",
+      "title": "77 Talabfahrt",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70658",
+      "title": "76 Beilabfahrt",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70659",
+      "title": "75 Verbindung Skigebiet Eggalm vom Rastkogel"
+    },
+    {
+      "id": "R_70660",
+      "title": "77b Talabfahrt Lanersbach/Eggalmbahnen",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70661",
+      "title": "75 Abfahrt Rastkogel - Eggalm Nord",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70709",
+      "title": "51 Babytour",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70716",
+      "title": "77 Nordabfahrt",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_70717",
+      "title": "77 Talabfahrt Vorderlanersbach/Rastkogel",
+      "difficulty": "easy"
+    },
+    {
+      "id": "R_70718",
+      "title": "77 Waldabfahrt",
+      "difficulty": "medium"
+    },
+    {
+      "id": "R_74991",
+      "title": "78 Lattenalmabfahrt",
+      "difficulty": "medium"
+    }
+  ]
+}

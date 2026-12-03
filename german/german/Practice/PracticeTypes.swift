@@ -6,6 +6,8 @@ struct PracticeSentence: Identifiable, Codable, Sendable {
     let german: String
     var tagIDs: [String] = []
     var wordHints: [String]? = nil
+    /// The surrounding story paragraph, attached only while grading so the reference fits its context.
+    var context: String? = nil
 }
 
 struct Grade: Codable, Equatable, Sendable {
