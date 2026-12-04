@@ -25,10 +25,22 @@ $(DRIVER)/Contents/MacOS/KEFProxy: Driver/KEFProxyDriver.cpp Driver/Info.plist
 
 helper: $(HELPER)
 
-$(HELPER): $(HELPER_SRC) Helper/Info.plist
+$(BUILD)/AppIcon.icns: Helper/AppIcon.svg
+	mkdir -p "$(BUILD)/AppIcon.iconset"
+	sips -s format png "$<" --out "$(BUILD)/AppIcon-1024.png" >/dev/null
+	for size in 16 32 128 256 512; do \
+		for scale in 1 2; do \
+			suffix=""; [ $$scale -eq 1 ] || suffix="@2x"; \
+			sips -Z $$((size * scale)) "$(BUILD)/AppIcon-1024.png" --out "$(BUILD)/AppIcon.iconset/icon_$${size}x$${size}$$suffix.png" >/dev/null || exit 1; \
+		done; \
+	done
+	iconutil -c icns "$(BUILD)/AppIcon.iconset" -o "$@"
+
+$(HELPER): $(HELPER_SRC) Helper/Info.plist $(BUILD)/AppIcon.icns
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
 	swiftc $(SWIFTFLAGS) -o $@ $(HELPER_SRC)
 	cp Helper/Info.plist $(APP)/Contents/Info.plist
+	cp $(BUILD)/AppIcon.icns $(APP)/Contents/Resources/
 	codesign --force --sign - $(APP)
 
 TEST_BIN := $(BUILD)/config-tests

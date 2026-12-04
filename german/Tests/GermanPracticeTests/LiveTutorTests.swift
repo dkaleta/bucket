@@ -33,7 +33,7 @@ import Testing
         #expect(request.url?.path == "/v1/live/sessions")
         let body = try #require(JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
         let session = try #require(body["session"] as? [String: Any])
-        #expect(session["model"] as? String == "gpt-live-1")
+        #expect(session["model"] as? String == "gpt-live-1.1")
         #expect(session["store"] as? Bool == false)
         let audio = try #require(session["audio"] as? [String: Any])
         #expect(audio["format"] == nil)

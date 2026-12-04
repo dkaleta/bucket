@@ -55,10 +55,10 @@ if [[ "$WHAT" == helper || "$WHAT" == all ]]; then
 <plist version="1.0">
 <dict>
 	<key>Label</key><string>$AGENT_LABEL</string>
-	<key>ProgramArguments</key><array><string>$APP_DIR/Contents/MacOS/$APP_NAME</string></array>
+	<key>ProgramArguments</key><array><string>$APP_DIR/Contents/MacOS/$APP_NAME</string><string>--launch-agent</string></array>
 	<key>LimitLoadToSessionType</key><string>Aqua</string>
 	<key>RunAtLoad</key><true/>
-	<key>KeepAlive</key><true/>
+	<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
 	<key>ThrottleInterval</key><integer>5</integer>
 </dict>
 </plist>

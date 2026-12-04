@@ -13,7 +13,7 @@ import WebKit
 
 /// GPT-Live owns conversational turn taking; WebRTC owns continuous, echo-cancelled audio.
 @MainActor final class OpenAILiveTutor: TutorConnecting {
-    static let model = "gpt-live-1"
+    static let model = "gpt-live-1.1"
     var onEvent: ((TutorEvent) -> Void)?
     var onFailure: ((Error) -> Void)?
     var isFullDuplex: Bool { true }

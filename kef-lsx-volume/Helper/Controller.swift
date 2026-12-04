@@ -26,6 +26,7 @@ final class Controller {
     var lastSpeakerContact: Date?       // last successful speaker API answer
     var consoleGainedAt: Date?          // when this session last became (or started as) the console
     var speakerSource: String?
+    private var quitting = false
 
     /// Read-only view for the menu bar UI; taken on the controller queue.
     struct Status {
@@ -118,6 +119,103 @@ final class Controller {
         src.setEventHandler { if self.onConsole { self.speaker.getSource { s in self.queue.async { self.speakerSource = s } } } }
         src.resume()
         sourceTimer = src
+    }
+
+    // USB gain and the speaker's own gain add in dB. Transfer gain before switching
+    // outputs so that native volume has room to move and reopening cannot amplify playback.
+    private let nativeOutputKey = "releasedUSBOutput"
+    private let outputMute = addr(kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput)
+    private let defaultOutput = addr(kAudioHardwarePropertyDefaultOutputDevice)
+
+    private func usbGainControls(_ device: AudioObjectID) -> [AudioObjectPropertyAddress] {
+        let channels = [1, 2].map { addr(kAudioDevicePropertyVolumeDecibels, kAudioObjectPropertyScopeOutput, UInt32($0)) }
+        let main = addr(kAudioDevicePropertyVolumeDecibels, kAudioObjectPropertyScopeOutput)
+        return getProp(device, main, Float32(0)) != nil ? [main] : channels
+    }
+
+    private func level(forDB target: Double, maximum: Int) -> Int {
+        (1...max(1, maximum)).last { Config.dB($0) <= target + 0.01 } ?? 1
+    }
+
+    func resumeVolumeControl() {
+        guard !quitting else { return }
+        guard isConsoleSession(), Config.defaults.bool(forKey: nativeOutputKey),
+              let r = findReal(), let p = findProxy() else { start(); return }
+        // Keep native control usable while Bonjour resolves or the speaker is offline.
+        func retry() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.resumeVolumeControl() }
+        }
+        speaker.getVolume { volume in
+            DispatchQueue.main.async {
+                guard !self.quitting else { return }
+                let controls = self.usbGainControls(r)
+                let gains = controls.compactMap { getProp(r, $0, Float32(0)) }
+                guard let volume, gains.count == controls.count, let gain = gains.min(), gain.isFinite
+                else { retry(); return }
+                let muted = getProp(r, self.outputMute, UInt32(0)) == 1
+                let target = volume == 0 ? 0 : self.level(forDB: Config.dB(volume) + Double(min(0, gain)), maximum: volume)
+                func finish(_ ok: Bool) {
+                    DispatchQueue.main.async {
+                        guard !self.quitting else { return }
+                        guard ok else { retry(); return }
+                        _ = setProp(p, self.outputMute, UInt32(muted ? 1 : 0))
+                        if Config.autoSwitchDefault, getProp(AudioObjectID(kAudioObjectSystemObject), self.defaultOutput, AudioObjectID(0)) == r {
+                            _ = setProp(AudioObjectID(kAudioObjectSystemObject), self.defaultOutput, p)
+                        }
+                        Config.defaults.removeObject(forKey: self.nativeOutputKey)
+                        self.start()
+                    }
+                }
+                if target == volume { finish(true) } else { self.speaker.setVolume(target, finish) }
+            }
+        }
+    }
+
+    func releaseVolumeControl(_ done: @escaping () -> Void) {
+        quitting = true
+        queue.async {
+            self.pollTimer?.cancel()
+            self.pinTimer?.cancel()
+            self.sourceTimer?.cancel()
+            self.pendingWake?.cancel()
+            self.onConsole = false
+            self.finishNativeHandoff(done)
+        }
+    }
+
+    private func finishNativeHandoff(_ done: @escaping () -> Void) {
+        func finish() { DispatchQueue.main.async(execute: done) }
+        // Let an already requested key step (including its short overshoot) settle.
+        if sendInFlight || queuedValue != nil {
+            queue.asyncAfter(deadline: .now() + 0.05) { self.finishNativeHandoff(done) }
+            return
+        }
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        guard isConsoleSession(), let p = findProxy(), let r = findReal(),
+              getProp(system, defaultOutput, AudioObjectID(0)) == p else { finish(); return }
+        let s = getProp(p, addr(kAudioDevicePropertyVolumeScalar, kAudioObjectPropertyScopeOutput), Float32(0)) ?? 0
+        let muted = s <= Config.zeroScalar || getProp(p, outputMute, UInt32(0)) == 1
+        if muted && setProp(r, outputMute, UInt32(1)) != noErr { finish(); return }
+        let result = setProp(system, defaultOutput, r)
+        log("Quit: hand volume control to USB output (\(result))")
+        guard result == noErr else { finish(); return }
+        Config.defaults.set(true, forKey: nativeOutputKey)
+        let controls = usbGainControls(r)
+        // Leave at least one native USB step above the current setting when possible.
+        // Apply attenuation before raising speaker gain, and use the actual hardware readback.
+        speaker.getVolume { volume in
+            self.queue.async {
+                guard let volume else { finish(); return }
+                let cap = max(volume, Config.maxSpeakerVolume)
+                guard volume == 0 || Config.dB(cap) - Config.dB(volume) >= 6 else { finish(); return }
+                for a in controls { _ = setProp(r, a, Float32(-6)) }
+                let gains = controls.compactMap { getProp(r, $0, Float32(0)) }
+                guard gains.count == controls.count, let gain = gains.max(), gain <= -5.9,
+                      volume > 0 || getProp(r, self.outputMute, UInt32(0)) == 1 else { finish(); return }
+                let target = volume == 0 ? Config.minSpeakerVolume : self.level(forDB: Config.dB(volume) - Double(gain), maximum: cap)
+                self.speaker.setVolume(target) { _ in finish() }
+            }
+        }
     }
     var sourceTimer: DispatchSourceTimer?
     var pollTimer: DispatchSourceTimer?
@@ -358,7 +456,7 @@ extension Controller {
         if let last = Config.defaults.object(forKey: "lastSelfRelaunch") as? Date, Date().timeIntervalSince(last) < 600 { return }
         Config.defaults.set(Date(), forKey: "lastSelfRelaunch")
         log("speaker still unreachable after a new network session since this session became console: exiting so launchd relaunches the helper")
-        exit(0)
+        exit(EXIT_FAILURE)
     }
 
     /// First run for this user: make the proxy the default output once, if the speaker is attached. The

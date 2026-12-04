@@ -92,6 +92,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let restart = NSMenuItem(title: L("Restart \(appName)", "\(appName) neu starten"), action: #selector(restartApp), keyEquivalent: "")
         restart.target = self; menu.addItem(restart)
         addInfo("\(appName) \(appVersion)")
+        menu.addItem(.separator())
+        let quit = NSMenuItem(title: L("Quit \(appName)", "\(appName) beenden"),
+                              action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quit.target = NSApp
+        menu.addItem(quit)
     }
 
     func menuDidClose(_ menu: NSMenu) { rangeView = nil; refreshButton() }
@@ -224,7 +229,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     @objc func openLog() { NSWorkspace.shared.open(logURL) }
-    @objc func restartApp() { log("restart requested from menu"); exit(0) }   // launchd (KeepAlive) relaunches
+    @objc func restartApp() { log("restart requested from menu"); exit(EXIT_FAILURE) }
 }
 
 /// Two sliders for the speaker range the Mac scale maps onto, with dB and step size readout.

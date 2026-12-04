@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x2=".8" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#33454a"/><stop offset=".55" stop-color="#19292e"/><stop offset="1" stop-color="#101b20"/>
+    </linearGradient>
+    <linearGradient id="cabinet" x2=".65" y2="1">
+      <stop stop-color="#fff4de"/><stop offset=".55" stop-color="#e6dac2"/><stop offset="1" stop-color="#bcaf98"/>
+    </linearGradient>
+    <linearGradient id="side" x2="1" y2=".25">
+      <stop stop-color="#786b5d"/><stop offset="1" stop-color="#b5a68a"/>
+    </linearGradient>
+    <linearGradient id="copper" x2=".9" y2="1">
+      <stop stop-color="#ffe2af"/><stop offset=".42" stop-color="#d89064"/><stop offset=".78" stop-color="#97553f"/><stop offset="1" stop-color="#e4ab80"/>
+    </linearGradient>
+    <radialGradient id="cone" cx=".40" cy=".31" r=".76">
+      <stop stop-color="#8e503a"/><stop offset=".55" stop-color="#ac694b"/><stop offset=".88" stop-color="#e2a378"/><stop offset="1" stop-color="#b57758"/>
+    </radialGradient>
+  </defs>
+  <rect x="68" y="78" width="888" height="880" rx="208" fill="#11191c" opacity=".2"/>
+  <rect x="68" y="64" width="888" height="888" rx="208" fill="url(#tile)"/>
+  <rect x="74" y="70" width="876" height="876" rx="203" fill="none" stroke="#f2ead5" stroke-opacity=".12" stroke-width="5"/>
+  <path d="M570 191 Q622 183 665 211 L703 234 Q738 254 738 296 V728 Q738 766 706 783 L652 812 Q631 823 606 822 L570 803Z" fill="url(#side)"/>
+  <rect x="291" y="187" width="376" height="638" rx="72" fill="url(#cabinet)"/>
+  <rect x="295" y="191" width="368" height="630" rx="69" fill="none" stroke="#fff7df" stroke-opacity=".6" stroke-width="6"/>
+  <circle cx="479" cy="459" r="150" fill="#b4a593"/>
+  <circle cx="479" cy="456" r="149" fill="#3a3834"/>
+  <circle cx="479" cy="456" r="135" fill="url(#copper)"/>
+  <circle cx="479" cy="456" r="116" fill="url(#cone)" stroke="#905b45" stroke-width="4"/>
+  <circle cx="479" cy="456" r="44" fill="#523e36"/>
+  <circle cx="479" cy="456" r="35" fill="url(#copper)"/>
+  <circle cx="479" cy="456" r="10" fill="#ffe1b2"/>
+  <circle cx="479" cy="759" r="5" fill="#726c5c"/>
+</svg>
