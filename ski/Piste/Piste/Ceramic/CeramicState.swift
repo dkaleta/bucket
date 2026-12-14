@@ -149,11 +149,19 @@
       case .zellGerlos: (15650, .pi - 0.15, [-390, -450])
       case .kaltenbach:
         if size.width < size.height * 0.8 {
-          (max(7550, 13700 * Float(size.width / size.height)), -0.84, [-1160, 100])
+          // On very narrow screens the valley callout must fit left of piste 1.
+          (
+            max(7550, 13700 * Float(size.width / size.height)), -0.84,
+            size.width < 360 ? [-1700, 0] : [-1160, 100]
+          )
         } else if size.width < size.height * 1.15 {
           (10800, -0.47, [-750, 250])
         } else if size.height < 550 {
-          (max(8600, 11600 * Float(size.height / max(size.width, 1))), 0.06, [-270, 750])
+          // Turn the valley across the short view so the gondola name clears piste 1.
+          (
+            max(7850, 13000 * Float(size.height / max(size.width, 1))), 0.21,
+            [size.width < 640 ? -1440 : -960, 1000]
+          )
         } else {
           // Keep the Neuhütten junction under the center as the user zooms.
           (size.height < 720 ? 10200 : 9750, -0.22, [-970, 10])
@@ -199,8 +207,9 @@
       {
         // Leave room for both the valley label and the controls below the descent.
         yaw = -0.22
-        focus = [-3110, 1590]
-        targetZoom = homeSpan / (viewport.width < viewport.height ? 3650 : 4650)
+        let compact = viewport.width > viewport.height && viewport.height < 500
+        focus = compact ? [-3110, 2000] : [-3110, 1590]
+        targetZoom = homeSpan / (viewport.width < viewport.height ? 3650 : (compact ? 5350 : 4650))
         zoom = targetZoom
         focusHeight = surface?.height(at: focus) ?? 1050
       } else if viewport.width > viewport.height, viewport.height < 750,
@@ -368,7 +377,7 @@
       camera.frame(features[index])
       browsing = false
     }
-    var badges: [PisteBadge] = []
+    var labels = MapLabels()
     var guide: KaltenbachGuide?
     var town: ValleyStation.Placement?
     var valleyLift: Int?

@@ -1,18 +1,22 @@
 # Kaltenbach
 
-Start at **Kaltenbach**. Tap the valley station label to see the Hochzillertal III gondola. Piste 1, the Stephan Eberharter Goldpiste, leads back down to the same station. Tap a line or number to identify it, or tap the selected name to browse all pistes and lifts by sector. Hochzillertal and Hochfügen have independent piste numbers.
+Start at **Kaltenbach**. Tap the valley station label to see the Hochzillertal III gondola. Piste 1, the Stephan Eberharter Goldpiste, leads back down to the same station. Tap a line or number to identify it, or tap the name at the bottom to browse all pistes and lifts by sector. Hochzillertal and Hochfügen have independent piste numbers.
+
+Follow the straight charcoal lines between station dots to trace the lifts. Gondolas and chairlifts have solid lines. Surface lifts have dashed lines. Each name follows its cable and includes a lift symbol. Tap a name or cable to highlight the lift in orange. Zoom in to see more names where space is tight.
 
 The same schematic curves represent all 50 piste groups at every zoom level. The overview emphasizes the main descents. Zooming in gives branches more contrast, reveals short practice lifts and makes space for additional numbers. Nearby parallel lifts share a symbol until you select a specific lift. The guide simplifies bends and groups nearby stations, so its curves are approximate even at close range.
 
 Each number stays on the same bend as you pan, rotate or zoom. When labels crowd together, the selected piste takes priority. Other numbers fade out and return at the same spot once there’s room. You can still select a piste by tapping its line.
 
-[Watch piste 2, Neuhütte, in motion](Label-motion.mp4) or compare the [Mac overview](Kaltenbach.jpg) with the [close-up](Neuhuette.jpg). See also the [iPhone overview](Kaltenbach-iPhone.jpg) and the [operator’s piste map](https://www.hochzillertal.com/en/service/folders-brochures).
+[Watch the map move from Neuhütte to the Zillertal Shuttle](Label-motion.mp4). Compare the [Mac overview](Kaltenbach.jpg) and [iPhone overview](Kaltenbach-iPhone.jpg), or look closer at [Neuhütte](Neuhuette.jpg) and the [Hochfügen lifts](Hochfuegen.jpg).
 
 The directory includes 46 numbered or lettered runs and variants, four unnumbered groups and 35 mapped lifts. `overview.py` defines shared junctions for the curves, including the section where Hochfügen pistes 1 and 2 follow the same track. The map covers lift-connected terrain, including the Zillertal Shuttle and Wedelexpress. The separate Spieljoch ski area, the proposed Hochfügen 10a alignment and practice lifts without mapped centerlines are outside this extract. [Operator’s directory](https://zillertal.intermaps.com/hochzillertal_spieljoch/data?lang=de)
 
 ## Sources and rebuild
 
-The optional `label_at` argument in `overview.py` pins a number to a position on the first path. The integer part is a zero-based knot index and the fractional part is the Bézier parameter along the next span. Short runs and lifts default to the middle of the knot sequence. On macOS, the tests compile the app’s Swift layout code and check a full rotation, a pan and repeated movements near an edge.
+The lift symbols follow the [Zillertal lift directory](https://www.zillertal.at/en/lifts) and [Hochfügen lift directory](https://www.hochfuegenski.com/en/live-news/opened-lifts-slopes/). Chairlift signs omit the chair capacity to save space. The directory retains the full names. See also the [operator’s piste map](https://www.hochzillertal.com/en/service/folders-brochures).
+
+The optional `label_at` argument in `overview.py` pins a number or lift name to the first path. For a piste, the integer part is a zero-based knot index and the fractional part is the Bézier parameter along the next span. For a lift, the value is the fraction of the cable from the lower station. The default is the middle of the knot sequence. On macOS, the tests compile the app’s Swift layout code and check a full rotation, a pan, edge visibility and taps on angled lift names.
 
 The grouped centerlines in `centerlines.json` retain OpenStreetMap way IDs and geographic coordinates. Piste membership for Hochfügen 1, 2 and 5 also uses the OSM route relations. Map data © OpenStreetMap contributors, ODbL. [OSM attribution and license](https://www.openstreetmap.org/copyright)
 

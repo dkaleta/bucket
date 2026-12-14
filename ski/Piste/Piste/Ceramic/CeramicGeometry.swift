@@ -29,7 +29,11 @@
       enum Rank: String, Decodable, Sendable {
         case main, regular, variant, local, twin
       }
+      enum LiftType: String, Decodable, Sendable {
+        case gondola, chair, surface
+      }
       let rank: Rank
+      let liftType: LiftType?
       let paths: [[SIMD2<Float>]]
       /// Zero-based knot index plus a fraction of the next curve. The middle
       /// of the knot sequence is a good default for short branches and lifts.

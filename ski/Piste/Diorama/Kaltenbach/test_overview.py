@@ -41,6 +41,9 @@ class KaltenbachTests(unittest.TestCase):
                 rank = feature["guide"]["rank"]
                 if kind == "lifts":
                     self.assertIn(rank, {"main", "regular", "local", "twin"})
+                    self.assertIn(feature["guide"]["liftType"], {"gondola", "chair", "surface"})
+                    self.assertEqual(len(feature["guide"]["paths"]), 1)
+                    self.assertEqual(len(feature["guide"]["paths"][0]), 2)
                 elif feature["number"]:
                     self.assertIn(rank, {"main", "regular", "variant"})
                 else:
@@ -70,6 +73,7 @@ class KaltenbachTests(unittest.TestCase):
                     "Piste/Ceramic/CeramicGeometry.swift",
                     "Piste/Ceramic/CeramicState.swift",
                     "Piste/Ceramic/KaltenbachGuide.swift",
+                    "Piste/Ceramic/KaltenbachLifts.swift",
                     "Diorama/Kaltenbach/check_badges.swift",
                     "-o",
                     check,

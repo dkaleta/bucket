@@ -49,6 +49,7 @@
     private let paintOrder: [Int]
     private let shadows: MTLTexture, pickColor: MTLTexture, pickDepth: MTLTexture
     private let survey: ResortSurface
+    private let liftTitles: [Int: LiftTitle]
     private var terrain: TerrainMesh?
     private var mountain: BufferedMesh?, routes: [BufferedMesh?] = []
     private var guideAnchors: [[[SIMD3<Float>]]] = []
@@ -74,12 +75,15 @@
       guard let surveyURL = Bundle.main.url(forResource: state.resort.asset, withExtension: "json")
       else { throw CeramicError.resources }
       survey = try JSONDecoder().decode(ResortSurface.self, from: Data(contentsOf: surveyURL))
+      liftTitles = state.resort == .kaltenbach ? LiftTitle.catalogue(survey) : [:]
       let features = survey.runs + survey.lifts
       guard survey.resolution > 1, survey.decimeters.count == survey.resolution * survey.resolution,
         survey.surfaceFade == nil || survey.surfaceFade?.count == survey.decimeters.count,
         !features.isEmpty, features.count < 255,
         features.allSatisfy({ !$0.lines.isEmpty || $0.location != nil }),
-        state.resort != .kaltenbach || features.allSatisfy({ $0.guide?.paths.isEmpty == false })
+        state.resort != .kaltenbach
+          || (liftTitles.count == survey.lifts.count
+            && features.allSatisfy { $0.guide?.paths.isEmpty == false })
       else { throw CeramicError.resources }
       let connectors = survey.runs.indices.filter { features[$0].isConnector }
       paintOrder =
@@ -260,8 +264,9 @@
       }
 
       if let guide = state.guide {
-        let placed = guide.badges(area: area, town: state.town?.bounds, previous: state.badges)
-        if placed != state.badges { state.badges = placed }
+        let placed = guide.labels(
+          area: area, town: state.town?.bounds, titles: liftTitles, previous: state.labels)
+        if placed != state.labels { state.labels = placed }
         return
       }
       let overview = state.camera.metresPerPoint(in: viewport) > 12
@@ -292,13 +297,15 @@
             PisteBadge(id: index, feature: feature, pisteCount: state.pisteCount, center: center))
         }
       }
-      if badges != state.badges { state.badges = badges }
+      if badges != state.labels.badges { state.labels.badges = badges }
     }
 
     func pick(at normalized: CGPoint) {
       let x = normalized.x * badgeViewport.width
       let y = normalized.y * badgeViewport.height
-      if let badge = state.badges.lazy.filter(\.visible).min(by: {
+      if let lift = state.labels.lift(at: CGPoint(x: x, y: y)) {
+        state.selection.select(lift)
+      } else if let badge = state.labels.badges.lazy.filter(\.visible).min(by: {
         hypot($0.center.x - x, $0.center.y - y) < hypot($1.center.x - x, $1.center.y - y)
       }), hypot(badge.center.x - x, badge.center.y - y) <= PisteBadge.diameter / 2 {
         state.selection.select(badge.id)

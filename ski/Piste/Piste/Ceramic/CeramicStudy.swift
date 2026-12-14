@@ -33,6 +33,9 @@
                 ZStack {
                   GuideLines(guide: guide, selection: state.selection, width: state.width)
                     .allowsHitTesting(false).accessibilityHidden(true)
+                  ForEach(state.labels.lifts) { label in
+                    LiftNameplate(label: label, selection: state.selection)
+                  }
                   badges
                   if let town = state.town, let lift = state.valleyLift {
                     // Only ease a change of side. The dot tracks the lift exactly.
@@ -76,11 +79,19 @@
                 .foregroundStyle(.primary)
                 .accessibilityLabel("Choose ski area").accessibilityValue(state.resort.name)
                 HStack(spacing: 5) {
-                  Path { line in
-                    line.move(to: CGPoint(x: 0, y: 1))
-                    line.addLine(to: CGPoint(x: 22, y: 1))
-                  }.stroke(style: StrokeStyle(lineWidth: 2, dash: [4, 3])).frame(
-                    width: 22, height: 2)
+                  if state.resort == .kaltenbach {
+                    HStack(spacing: 0) {
+                      Circle().frame(width: 5, height: 5)
+                      Rectangle().frame(width: 12, height: 1.5)
+                      Circle().frame(width: 5, height: 5)
+                    }.foregroundStyle(GuideLines.cable)
+                  } else {
+                    Path { line in
+                      line.move(to: CGPoint(x: 0, y: 1))
+                      line.addLine(to: CGPoint(x: 22, y: 1))
+                    }.stroke(style: StrokeStyle(lineWidth: 2, dash: [4, 3])).frame(
+                      width: 22, height: 2)
+                  }
                   Text("Ski lift").font(.caption)
                 }.foregroundStyle(.secondary)
               }
@@ -155,7 +166,7 @@
     private var badges: some View {
       ZStack(alignment: .topLeading) {
         Color.clear
-        ForEach(state.badges) { badge in
+        ForEach(state.labels.badges) { badge in
           let selected = badge.id == state.selection.id
           let material = state.selection.materials[badge.id]
           Group {

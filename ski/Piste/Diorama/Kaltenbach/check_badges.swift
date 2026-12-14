@@ -16,13 +16,16 @@ struct CheckBadges {
     let area = CGRect(x: 0, y: 54, width: 1376, height: 818)
     let viewport = CGSize(width: area.width, height: 968)
     let selected = surface.runs.firstIndex { $0.name == "Neuhütte" }!
-    var previous = [PisteBadge]()
+    let titles = LiftTitle.catalogue(surface)
+    precondition(titles.count == surface.lifts.count, "Missing lift name or type")
+    var previous = MapLabels()
     var compared = 0
+    var seen = Set<String>()
 
-    func frame(angle: CGFloat, pan: CGFloat) {
+    func projectedGuide(selected: Int, angle: CGFloat, pan: CGFloat) -> KaltenbachGuide {
       let c = cos(angle)
       let s = sin(angle)
-      let guide = KaltenbachGuide(
+      return KaltenbachGuide(
         anchors: anchors, features: features, pisteCount: surface.runs.count,
         selected: selected, viewport: viewport, area: area, metresPerPoint: 10,
         terrain: terrain
@@ -33,19 +36,65 @@ struct CheckBadges {
           x: area.midX + (x * c - z * s) / 10 + pan,
           y: area.midY + (x * s + z * c) / 14 - (CGFloat(p.y) - 1050) / 15)
       }
-      let badges = guide.badges(area: area, town: nil, previous: previous)
-      let shown = badges.filter(\.visible)
+    }
+
+    // Even the short or parallel lifts omitted at this scale get a name
+    // when selected from the directory. Don't repeat it as a round badge.
+    for (id, title) in titles {
+      let guide = projectedGuide(selected: id, angle: 0, pan: 0)
+      let labels = guide.labels(area: area, town: nil, titles: titles, previous: MapLabels())
+      precondition(labels.lifts.contains { $0.visible && $0.id == id }, "No name for \(title.text)")
+      precondition(!labels.badges.contains { $0.visible && $0.id == id }, "Duplicate lift badge")
+      let ends = guide.routes.first { $0.id == id }!.stations
+      let halfway = CGPoint(x: (ends[0].x + ends[1].x) / 2, y: (ends[0].y + ends[1].y) / 2)
+      precondition(guide.pick(halfway) == id, "Could not pick the topmost cable")
+    }
+
+    func frame(angle: CGFloat, pan: CGFloat) {
+      let guide = projectedGuide(selected: selected, angle: angle, pan: pan)
+      let labels = guide.labels(area: area, town: nil, titles: titles, previous: previous)
+      let shown = labels.badges.filter(\.visible)
+      let signs = labels.lifts.filter(\.visible)
       precondition(shown.contains { $0.id == selected }, "Selected number disappeared")
-      if previous.isEmpty {
+      for sign in signs {
+        seen.insert(sign.title.text)
+        precondition(area.contains(sign.bounds), "Lift name extends under a toolbar")
+        precondition(abs(sign.angle) < .pi / 2 + 0.08, "Upside-down lift name")
+        let route = guide.routes.first { $0.id == sign.id }!
+        for station in route.stations {
+          let across =
+            (station.x - sign.center.x) * sin(sign.angle)
+            - (station.y - sign.center.y) * cos(sign.angle)
+          precondition(abs(across) < 0.01, "Name no longer follows its cable")
+        }
+        precondition(
+          !shown.contains { sign.contains($0.center, margin: PisteBadge.diameter / 2) },
+          "Lift name covers a piste number")
+        precondition(
+          !signs.contains { $0.id != sign.id && sign.overlaps($0, margin: 1) },
+          "Lift names overlap")
+        // A tap on either end of the rotated sign must select the same cable.
+        for offset in [3 - sign.width / 2, sign.width / 2 - 3] {
+          let tap = CGPoint(
+            x: sign.center.x + cos(sign.angle) * offset,
+            y: sign.center.y + sin(sign.angle) * offset)
+          precondition(labels.lift(at: tap) == sign.id, "Incorrect lift hit")
+        }
+        if let last = previous.lifts.first(where: { $0.id == sign.id && $0.visible }) {
+          let motion = hypot(sign.center.x - last.center.x, sign.center.y - last.center.y)
+          precondition(motion < (pan > 0 ? 1.5 : 9), "Lift name jumped along its cable")
+        }
+      }
+      if previous.badges.isEmpty {
         // Move the map edge back and forth across a number. Once hidden, it
         // should need a little more clearance before returning to the same pin.
         let pin = shown.first { $0.id != selected }!
-        var layout = badges
+        var layout = labels
         func checkEdge(_ clearance: CGFloat, visible: Bool) {
           let edge = pin.center.x - PisteBadge.diameter / 2 - clearance
           let bounds = CGRect(x: edge, y: area.minY, width: area.maxX - edge, height: area.height)
-          layout = guide.badges(area: bounds, town: nil, previous: layout)
-          let badge = layout.first { $0.id == pin.id }!
+          layout = guide.labels(area: bounds, town: nil, titles: titles, previous: layout)
+          let badge = layout.badges.first { $0.id == pin.id }!
           precondition(badge.center == pin.center, "Edge moved a number along its piste")
           precondition(badge.visible == visible, "Number flickered near the edge")
         }
@@ -60,7 +109,7 @@ struct CheckBadges {
             hypot(other.center.x - badge.center.x, other.center.y - badge.center.y)
               > PisteBadge.diameter, "Numbers overlap")
         }
-        guard let last = previous.first(where: { $0.id == badge.id && $0.visible }) else {
+        guard let last = previous.badges.first(where: { $0.id == badge.id && $0.visible }) else {
           continue
         }
         let dx = badge.center.x - last.center.x
@@ -73,11 +122,14 @@ struct CheckBadges {
         }
         compared += 1
       }
-      previous = badges
+      previous = labels
     }
 
     for step in 0...720 { frame(angle: CGFloat(step) * .pi / 360, pan: 0) }
     for step in 1...400 { frame(angle: 2 * .pi, pan: CGFloat(step)) }
     precondition(compared > 10000, "Too few numbers remained visible to check continuity")
+    for name in ["Hochzillertal III", "Wedelexpress", "Zillertal Shuttle", "Holzalm"] {
+      precondition(seen.contains(name), "Missing \(name) in the overview")
+    }
   }
 }

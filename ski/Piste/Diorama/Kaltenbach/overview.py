@@ -5,41 +5,42 @@ def add_overview(asset):
     runs = {run["name"]: run for run in asset["runs"]}
     lifts = {lift["name"]: lift for lift in asset["lifts"]}
 
-    def guide(feature, rank, *paths):
+    def guide(feature, rank, *paths, label_at=None):
         feature["guide"] = {
             "rank": rank,
             "paths": [[list(point) for point in path] for path in paths],
         }
+        # Pin the label to a knot or part of the curve between two knots.
+        # For example, 1.5 is halfway from the second knot to the third.
+        if label_at is not None:
+            assert 0 < label_at < len(paths[0]) - 1
+            feature["guide"]["labelAt"] = label_at
 
-    def lift(name, base=None, top=None, rank="main"):
+    def lift(name, lift_type, base=None, top=None, rank="main", label_at=None):
         feature = lifts[name]
         line = feature["lines"][0]
         ends = base or line[0], top or line[-1]
-        guide(feature, rank, ends)
+        guide(feature, rank, ends, label_at=label_at)
+        feature["guide"]["liftType"] = lift_type
         return ends
 
     def piste(name, *knots, rank="main", label_at=None):
-        guide(runs[name], rank, knots)
-        # Pin the number to a knot or part of the curve between two knots.
-        # For example, 1.5 is halfway from the second knot to the third.
-        if label_at is not None:
-            assert 0 < label_at < len(knots) - 1
-            runs[name]["guide"]["labelAt"] = label_at
+        guide(runs[name], rank, knots, label_at=label_at)
 
     # Share a single knot at each interchange. Paired lifts and short practice
     # lifts have their own identities in the directory, even when drawn together.
-    town, central = lift("Hochzillertal III")
-    snow, oefeler = lift("8er Schnee-Express")
-    marend, wimbach = lift("Wimbachexpress")
-    neuhuette, neuhuetten = lift("Neuhüttenbahn")
-    topjet, sonnen = lift("Topjet")
-    sonnen_base, _ = lift("Sonnenjet", top=sonnen)
-    _, wedel = lift("4er Wedelexpress", base=topjet)
-    hochfuegen, _ = lift("Zillertal Shuttle", top=wedel)
-    _, jet = lift("8er Jet", base=hochfuegen)
-    waid, summit = lift("Waidoffen")
-    _, middle = lift("Hochzillertal I", base=town, rank="twin")
-    lift("Hochzillertal II", base=middle, top=central, rank="twin")
+    town, central = lift("Hochzillertal III", "gondola", label_at=0.64)
+    snow, oefeler = lift("8er Schnee-Express", "chair")
+    marend, wimbach = lift("Wimbachexpress", "gondola", label_at=0.35)
+    neuhuette, neuhuetten = lift("Neuhüttenbahn", "chair", label_at=0.65)
+    topjet, sonnen = lift("Topjet", "chair")
+    sonnen_base, _ = lift("Sonnenjet", "chair", top=sonnen, label_at=0.29)
+    _, wedel = lift("4er Wedelexpress", "chair", base=topjet)
+    hochfuegen, _ = lift("Zillertal Shuttle", "gondola", top=wedel, label_at=0.39)
+    _, jet = lift("8er Jet", "gondola", base=hochfuegen, label_at=0.31)
+    waid, summit = lift("Waidoffen", "chair")
+    _, middle = lift("Hochzillertal I", "gondola", base=town, rank="twin", label_at=0.68)
+    lift("Hochzillertal II", "gondola", base=middle, top=central, rank="twin")
 
     # Kaltenbach valley and the Neuhütten fan. Keep the Goldpiste continuous
     # past the middle station.
@@ -54,6 +55,7 @@ def add_overview(asset):
         (-3500, 2280),
         (-3890, 2370),
         town,
+        label_at=5.83,
     )
     olympia = (-920, -10)
     neuhut_fork = (-1120, 60)
@@ -95,7 +97,7 @@ def add_overview(asset):
         central_fork,
         central,
         neuhuette,
-        label_at=2.35,
+        label_at=2.55,
     )
     piste(
         "Anfängerlifte bei Marendalm",
@@ -106,7 +108,7 @@ def add_overview(asset):
         snow,
         label_at=0.9,
     )
-    _, mizun = lift("6er Mizunbahn", base=marend, rank="regular")
+    _, mizun = lift("6er Mizunbahn", "chair", base=marend, rank="regular")
     zirben = (-1960, -510)
     piste(
         "Sonnenjet über Neuhütten",
@@ -132,7 +134,7 @@ def add_overview(asset):
     park = (-1230, -1390)
     mizun_fork = (-1510, -1270)
     kross_fork = (-1870, -1060)
-    piste("Krössbichl", wimbach, park, mizun_fork, kross_fork, (-2280, -970), marend, label_at=1.7)
+    piste("Krössbichl", wimbach, park, mizun_fork, kross_fork, (-2280, -970), marend, label_at=1.47)
     piste(
         "Mizunbahn leicht",
         mizun,
@@ -165,8 +167,8 @@ def add_overview(asset):
     piste("Schnee Express über Öfeler", oefeler, (-1930, -1550), traverse, rank="variant")
     aschau_fork = (-3027, -997)
     piste("Schnee Express", traverse, (-2700, -1350), aschau_fork, snow, label_at=1.35)
-    panorama_base, panorama = lift("Panoramalift", base=traverse, rank="regular")
-    kristall, _ = lift("8er Kristall-Express", top=panorama, rank="regular")
+    panorama_base, panorama = lift("Panoramalift", "surface", base=traverse, rank="regular")
+    kristall, _ = lift("8er Kristall-Express", "chair", top=panorama, rank="regular")
     piste(
         "Panoramalift",
         panorama,
@@ -186,7 +188,7 @@ def add_overview(asset):
         rank="variant",
         label_at=1.9,
     )
-    hirsch_base, hirsch = lift("Hirschbichllift", top=park, rank="local")
+    hirsch_base, hirsch = lift("Hirschbichllift", "surface", top=park, rank="local")
     piste("Funnyslope", hirsch, (-1140, -1600), hirsch_base, rank="regular", label_at=1.2)
     piste("Funpark", oefeler, kross_top, kross_fork, rank="regular", label_at=1.35)
     aschau_merge = (-3710, -550)
@@ -206,6 +208,7 @@ def add_overview(asset):
         (-3720, -940),
         aschau_merge,
         rank="variant",
+        label_at=1.6,
     )
 
     # The pass between the two areas has a lift up each side.
@@ -220,7 +223,7 @@ def add_overview(asset):
     # Hochfügen's numbering starts over. Holzalm and the shuttle share a
     # section. Give them identical control points along the common track.
     fork, merge = (900, -1080), (2540, -360)
-    holz_base, holz = lift("Holzalm", rank="regular")
+    holz_base, holz = lift("Holzalm", "chair", rank="regular", label_at=0.49)
     holz_join, holz_fork = (1570, -130), (2070, -80)
     bypass = (2690, -520)
     piste(
@@ -233,7 +236,7 @@ def add_overview(asset):
         merge,
         bypass,
         hochfuegen,
-        label_at=2.2,
+        label_at=2.4,
     )
     piste(
         "Holzalm",
@@ -256,7 +259,7 @@ def add_overview(asset):
         rank="regular",
         label_at=1.9,
     )
-    piste("Obitraudi", fork, (1200, -1300), (1730, -1260), (2230, -850), merge, label_at=2.35)
+    piste("Obitraudi", fork, (1200, -1300), (1730, -1260), (2230, -850), merge, label_at=1.57)
     piste("Umfahrung Steilhang", holz_fork, (2500, 45), bypass, rank="regular", label_at=0.38)
     pfaffen = (3660, -1660)
     pfaffen_junction = (3900, -1930)
@@ -265,10 +268,10 @@ def add_overview(asset):
         "Pfaffenbühel zum 8er Jet", pfaffen, (3420, -1370), (3180, -1300), hochfuegen, label_at=2.05
     )
     lower_jet = (4070, -1140)
-    piste("Pfaffenbühel II", pfaffen, (3830, -1300), lower_jet, rank="regular")
-    race_base, race = lift("Pfaffenbühel III", rank="regular")
+    piste("Pfaffenbühel II", pfaffen, (3830, -1300), lower_jet, rank="regular", label_at=1.35)
+    race_base, race = lift("Pfaffenbühel III", "surface", rank="regular")
     piste("Pfaffenbühel III · RacePoint", race, (3420, -695), race_base, rank="regular")
-    lamark_base, lamark = lift("Lamark I", rank="local")
+    lamark_base, lamark = lift("Lamark I", "surface", rank="local")
     piste("Lamark · Anschluss Piste 13", lamark, (3340, -300), lamark_base, rank="regular")
     piste("Lamark", lamark, (3470, -105), lamark_base, rank="variant", label_at=1.2)
 
@@ -327,9 +330,9 @@ def add_overview(asset):
                 [holz_base, lamark_base],
             )
 
-    lift("2er Öfelerbahn", traverse, oefeler, rank="local")
-    lift("2er Pfaffenbühel", race_base, pfaffen_junction, rank="local")
-    lift("Pfaffenbühel II", lower_jet, pfaffen, rank="local")
+    lift("2er Öfelerbahn", "chair", traverse, oefeler, rank="local")
+    lift("2er Pfaffenbühel", "chair", race_base, pfaffen_junction, rank="local")
+    lift("Pfaffenbühel II", "surface", lower_jet, pfaffen, rank="local")
     for name in (
         "Marendalmlift I",
         "Marendalmlift II",
@@ -342,7 +345,7 @@ def add_overview(asset):
         "Lamark III",
         "Lamark IV",
     ):
-        lift(name, rank="local")
+        lift(name, "surface", rank="local")
     for name in ("Lamark II", "Lamark IIIa", "Zirbenlift II"):
-        lift(name, rank="twin")
+        lift(name, "surface", rank="twin")
     assert all(f.get("guide") for f in asset["runs"] + asset["lifts"])

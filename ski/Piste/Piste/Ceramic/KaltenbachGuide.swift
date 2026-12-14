@@ -29,16 +29,19 @@
       let rank: Rank
       let path: Path
       let stations: [CGPoint]
-      let lift: Bool
+      let liftType: ResortSurface.Guide.LiftType?
+      var lift: Bool { liftType != nil }
       let weight: CGFloat
       let opacity: Double
 
       init(
-        id: Int, points: [CGPoint], lift: Bool, stations: [CGPoint], rank: Rank, detail: CGFloat,
+        id: Int, points: [CGPoint], liftType: ResortSurface.Guide.LiftType?, stations: [CGPoint],
+        rank: Rank, detail: CGFloat,
         selected: Bool, curves: inout [Segment: (CGPoint, CGPoint)]
       ) {
         self.id = id
-        self.lift = lift
+        self.liftType = liftType
+        let lift = liftType != nil
         self.rank = rank
         self.stations = stations
         var line = Path()
@@ -89,6 +92,7 @@
     private let selected: Int
     private let candidates: [PisteBadge]
     let places: [(String, CGPoint)]
+    fileprivate var activePin: CGPoint? { candidates.first { $0.id == selected }?.center }
 
     init(
       anchors: [[[SIMD3<Float>]]], features: [ResortSurface.Feature], pisteCount: Int,
@@ -162,7 +166,7 @@
               stations.append(points[points.count - 1])
             }
             let route = Route(
-              id: id, points: points, lift: lift, stations: stations,
+              id: id, points: points, liftType: guide.liftType, stations: stations,
               rank: rank, detail: detail, selected: id == selected, curves: &curves)
             let bounds = route.path.boundingRect
             guard bounds.insetBy(dx: -16, dy: -16).intersects(screen) else { continue }
@@ -193,9 +197,10 @@
           }
         }
       }
-      // Draw the main lines above their variants and give them first choice of labels.
+      // Pick in reverse paint order. Cables cross above pistes and the main
+      // pistes are drawn above their variants.
       routes = lines.sorted { lhs, rhs in
-        if lhs.lift != rhs.lift { return lhs.lift }
+        if lhs.lift != rhs.lift { return !lhs.lift }
         if lhs.id == selected || rhs.id == selected {
           return rhs.id == selected && lhs.id != selected
         }
@@ -229,14 +234,51 @@
       }
     }
 
-    func badges(area: CGRect, town: CGRect?, previous: [PisteBadge]) -> [PisteBadge] {
-      let visible = Set(previous.lazy.filter(\.visible).map(\.id))
+    func labels(area: CGRect, town: CGRect?, titles: [Int: LiftTitle], previous: MapLabels)
+      -> MapLabels
+    {
+      let visible = Set(previous.badges.lazy.filter(\.visible).map(\.id))
       let radius = PisteBadge.diameter / 2
-      let stations = routes.filter { $0.lift && $0.rank == .main }.flatMap(\.stations)
+      var lifts = [LiftLabel]()
+      // Use survey length for priority so rotating a foreshortened cable
+      // cannot cause two neighboring names to keep trading places.
+      let cables = routes.filter(\.lift).sorted { a, b in
+        if a.id == selected || b.id == selected { return a.id == selected && b.id != selected }
+        if a.weight != b.weight { return a.weight > b.weight }
+        if (a.liftType == .gondola) != (b.liftType == .gondola) { return a.liftType == .gondola }
+        return (titles[a.id]?.length ?? 0) > (titles[b.id]?.length ?? 0)
+      }
+      let stations = cables.filter { $0.rank == .main }.flatMap(\.stations)
+      for route in cables {
+        let id = route.id
+        let last = previous.lifts.first { $0.id == id }
+        guard let title = titles[id],
+          var label = LiftLabel(
+            route: route, title: title, area: area, selected: id == selected, previous: last)
+        else { continue }
+        let gap: CGFloat = id == selected ? 1 : (last?.visible == true ? 2 : 5)
+        let bounds = label.bounds.insetBy(dx: -gap, dy: -gap)
+        if !area.contains(bounds) { label.visible = false }
+        if let town, label.overlaps(town, margin: gap) { label.visible = false }
+        if label.visible && id != selected {
+          let coversSelection = activePin.map { label.contains($0, margin: radius + gap) } ?? false
+          label.visible =
+            !coversSelection
+            && !lifts.contains { $0.visible && label.overlaps($0, margin: gap + 10) }
+            && !places.contains { (name, p) in
+              let half: CGFloat = name == "Aschau" ? 30 : 44
+              return label.overlaps(
+                CGRect(x: p.x - half, y: p.y - 10, width: 2 * half, height: 20), margin: gap)
+            }
+            && !stations.contains { label.contains($0, margin: 2 + gap) }
+        }
+        lifts.append(label)
+      }
       var badges = [PisteBadge]()
       for var badge in candidates {
         let point = badge.center
         let id = badge.id
+        if lifts.contains(where: { $0.visible && $0.id == id }) { continue }
 
         // Require more room to reappear than to stay. Small changes of angle
         // near a collision then cannot toggle the label on every frame.
@@ -247,7 +289,8 @@
           && town?.insetBy(dx: -margin, dy: -margin).contains(point) != true
         if show && id != selected {
           show =
-            !places.contains {
+            !lifts.contains { $0.visible && $0.contains(point, margin: radius + (keep ? 2 : 4)) }
+            && !places.contains {
               abs($0.1.x - point.x) < 44 + margin && abs($0.1.y - point.y) < 10 + margin
             }
             && !badges.contains { other in
@@ -260,7 +303,7 @@
         badge.visible = show
         badges.append(badge)
       }
-      return badges
+      return MapLabels(badges: badges, lifts: lifts)
     }
 
     func pick(_ point: CGPoint) -> Int? {
@@ -276,6 +319,7 @@
   }
 
   struct GuideLines: View {
+    static let cable = Color(red: 0.15, green: 0.17, blue: 0.20)
     let guide: KaltenbachGuide
     let selection: SelectionState
     let width: Float
@@ -288,13 +332,6 @@
           min(1, max(0.75, min(size.width, size.height) / 740)) * CGFloat(width / 24).squareRoot()
         let lifts = guide.routes.filter(\.lift)
         let runs = guide.routes.filter { !$0.lift }
-        for route in lifts {
-          let active = route.id == selected
-          let ink = active ? materials[route.id].selected : Color(white: 0.32)
-          context.stroke(
-            route.path, with: .color(ink.opacity(route.opacity)),
-            style: .init(lineWidth: active ? 2.5 : 1.4 * route.weight, dash: [4, 3]))
-        }
         // Paint all white borders underneath all runs to keep junctions continuous.
         for border in [true, false] {
           for route in runs {
@@ -310,18 +347,33 @@
             )
           }
         }
+        for route in lifts {
+          let active = route.id == selected
+          let surface = route.liftType == .surface
+          let ink = active ? materials[route.id].selected : Self.cable
+          let thickness: CGFloat = active ? 3.2 : surface ? 1.5 : 2
+          let dash: [CGFloat] = surface ? [3, 3] : []
+          for outline in [true, false] {
+            let color = outline ? Color.white : ink
+            context.stroke(
+              route.path, with: .color(color.opacity(route.opacity)),
+              style: .init(lineWidth: thickness + (outline ? 2 : 0), dash: dash))
+          }
+        }
         for (name, center) in guide.places {
           let label = Text(verbatim: name).font(
             .system(size: 14, weight: .semibold, design: .serif))
           context.draw(label.foregroundStyle(Color(white: 0.26)), at: center)
         }
         for route in lifts {
-          let r = 3 * route.weight
+          let active = route.id == selected
+          let r: CGFloat = active ? 4.5 : (route.liftType == .surface ? 3 : 3.8)
+          let ink = active ? materials[route.id].selected : Self.cable
           for end in route.stations {
             let dot = Path(
               ellipseIn: CGRect(x: end.x - r, y: end.y - r, width: r * 2, height: r * 2))
-            context.stroke(dot, with: .color(.white.opacity(route.opacity)), lineWidth: 2)
-            context.fill(dot, with: .color(Color(white: 0.24).opacity(route.opacity)))
+            context.stroke(dot, with: .color(.white.opacity(route.opacity)), lineWidth: 2.5)
+            context.fill(dot, with: .color(ink.opacity(route.opacity)))
           }
         }
       }
@@ -341,14 +393,20 @@
         if abs(offset.x) > Self.clearance.width { return offset.x < 0 ? .leading : .trailing }
         return offset.y < 0 ? .top : .bottom
       }
-      var bounds: CGRect {
+      var bounds: CGRect { Self.bounds(at: center) }
+      private static func bounds(at center: CGPoint) -> CGRect {
         CGRect(x: center.x - 75, y: center.y - 32, width: 150, height: 64)
       }
 
       init?(anchor: CGPoint, area: CGRect, guide: KaltenbachGuide?) {
         guard area.contains(anchor), area.width > 150 else { return nil }
         self.anchor = anchor
-        let candidates = [(0.0, 43.0), (-90, 0), (90, 0), (0, -43)].map { dx, dy in
+        // Beside a screen edge the usual four positions can all cover the
+        // outgoing gondola. Leave a diagonal option on either side of the dot.
+        let candidates = [
+          (0.0, 43.0), (-90, 0), (90, 0), (0, -43),
+          (-90, -60), (90, -60), (-90, 60), (90, 60),
+        ].map { dx, dy in
           CGPoint(
             x: min(max(anchor.x + dx, 75), area.maxX - 75),
             y: min(max(anchor.y + dy, area.minY + 32), area.maxY - 32))
@@ -356,17 +414,30 @@
           abs($0.x - anchor.x) > Self.clearance.width
             || abs($0.y - anchor.y) > Self.clearance.height
         }
-        guard let fallback = candidates.first else { return nil }
+        // Even when every choice crosses a line, keep the selected pin clear.
+        let selected = guide?.activePin
+        let clear = candidates.filter { point in
+          guard let selected else { return true }
+          return !Self.bounds(at: point).insetBy(dx: -16, dy: -16).contains(selected)
+        }
+        guard let fallback = clear.first ?? candidates.first else { return nil }
         center =
-          candidates.first { point in
-            let rect = CGRect(x: point.x - 75, y: point.y - 32, width: 150, height: 64)
+          clear.first { point in
+            let rect = Self.bounds(at: point)
             if guide?.places.contains(where: { rect.insetBy(dx: -40, dy: -10).contains($0.1) })
               == true
             {
               return false
             }
-            return guide?.routes.contains {
-              $0.path.cgPath.intersects(CGPath(rect: rect, transform: nil))
+            let box = CGPath(rect: rect, transform: nil)
+            return guide?.routes.contains { route in
+              // An open, two-point cable has no filled area. Reserve the width
+              // of its nameplate when testing the station against the cable.
+              let width: CGFloat = route.lift ? LiftLabel.height + 4 : 6
+              let margin = width / 2
+              guard route.path.boundingRect.insetBy(dx: -margin, dy: -margin).intersects(rect)
+              else { return false }
+              return route.path.strokedPath(.init(lineWidth: width)).cgPath.intersects(box)
             } != true
           } ?? fallback
       }
