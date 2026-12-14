@@ -1,4 +1,4 @@
-// Pure-function tests for the volume mapping (Helper/Config.swift), discovery and speaker reply checks. Built and run by `make test`;
+// Pure-function tests for the volume mapping, output routing, discovery and speaker reply checks. Built and run by `make test`;
 // no XCTest so that `swiftc` alone suffices. The tests never touch the user's defaults: every call
 // passes the range explicitly.
 import Foundation
@@ -21,6 +21,7 @@ struct ConfigTests {
         test_decision_identifiersUseGitHubReverseDNS()
         test_decision_outputFixedAt96kHz24bit()
         test_decision_realUSBMuteClearedUnlessProxyAtZero()
+        test_outputRouting()
         test_setDataAccepted_anyKeyOrder()
         if failures == 0 { print("ConfigTests: all passed") } else { print("ConfigTests: \(failures) failure(s)"); exit(1) }
     }
@@ -115,6 +116,37 @@ struct ConfigTests {
         check(!Config.shouldUnmuteReal(proxyScalar: nil), "no proxy: leave real mute alone")
         check(!Config.shouldUnmuteReal(proxyScalar: Config.zeroScalar), "zero threshold: leave real mute alone")
         check(Config.speakerVolume(forScalar: Config.zeroScalar) == 0, "same threshold maps to speaker 0")
+    }
+
+    static func test_outputRouting() {
+        let proxy: UInt32 = 10, usb: UInt32 = 20, speakers: UInt32 = 30, headphones: UInt32 = 40
+        var route = OutputRouting()
+        func update(_ current: UInt32, usb: UInt32? = nil, confirmed: Bool = false,
+                    enabled: Bool = true, builtIn: UInt32? = 30) -> OutputRouting.Action {
+            route.update(enabled: enabled, current: current, proxy: proxy, usb: usb,
+                         speakers: builtIn, confirmedDisconnect: confirmed)
+        }
+
+        check(update(proxy, usb: usb) == .keep, "already playing on KEF")
+        check(update(proxy) == .waitForUSB, "USB vanished but macOS kept the virtual device")
+        check(update(proxy, usb: usb + 1) == .keep, "brief USB reset leaves playback alone")
+        check(update(proxy) == .waitForUSB, "wait again on the next disconnect")
+        check(update(proxy, confirmed: true) == .select(speakers), "undocking selects internal speakers")
+        check(update(speakers) == .keep && update(speakers) == .keep, "fallback notifications are idempotent")
+        check(update(speakers, usb: usb + 2) == .select(proxy), "redocking restores KEF despite a new USB ID")
+        check(update(speakers, usb: usb + 2) == .keep, "allow manual selection while attached")
+
+        check(update(speakers) == .keep, "macOS picked built-in speakers first")
+        check(update(0, usb: usb) == .keep, "wait for a valid default while docking")
+        check(update(speakers, usb: usb) == .select(proxy), "restore after macOS fallback")
+        check(update(usb, usb: usb) == .select(proxy), "redirect the native KEF output")
+        check(update(proxy, builtIn: nil) == .keep, "no suitable internal speakers")
+        check(update(proxy) == .waitForUSB && update(headphones, confirmed: true) == .keep,
+              "respect headphones selected during the grace period")
+        check(update(headphones, usb: usb) == .keep, "leave headphones selected on reconnect")
+        check(update(proxy, confirmed: true, enabled: false) == .keep, "automatic fallback disabled")
+        check(update(usb, usb: usb, enabled: false) == .keep, "automatic redirection disabled")
+        check(update(speakers, usb: usb) == .keep, "no stale restore after disabling automatic switching")
     }
 
     // The speaker answered HTTP 200 with the value echo but "timestamp" first; a prefix check on {"value"

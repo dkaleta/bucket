@@ -1,0 +1,53 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 77;
+ objects = {
+  C00000000000000000000001 = {
+   isa = PBXProject;
+   attributes = { BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 2720; LastUpgradeCheck = 2720; };
+   buildConfigurationList = C00000000000000000000010;
+   developmentRegion = en;
+   knownRegions = (en, Base);
+   mainGroup = C00000000000000000000002;
+   preferredProjectObjectVersion = 77;
+   productRefGroup = C00000000000000000000003;
+   packageReferences = (C00000000000000000000017);
+   projectDirPath = "";
+   projectRoot = "";
+   targets = (C00000000000000000000007);
+  };
+  C00000000000000000000002 = {isa = PBXGroup; children = (C00000000000000000000004,C00000000000000000000005,C00000000000000000000003); sourceTree = "<group>"; };
+  C00000000000000000000003 = {isa = PBXGroup; children = (C00000000000000000000006); name = Products; sourceTree = "<group>"; };
+  C00000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources/SocketInfo; sourceTree = "<group>"; };
+  C00000000000000000000005 = {isa = PBXFileSystemSynchronizedRootGroup; path = Mobile; sourceTree = "<group>"; };
+  C00000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Energy.app; sourceTree = BUILT_PRODUCTS_DIR; };
+  C00000000000000000000007 = {
+    isa = PBXNativeTarget;
+    buildConfigurationList = C00000000000000000000011;
+    buildPhases = (C00000000000000000000008,C00000000000000000000009,C0000000000000000000000A);
+    buildRules = (); dependencies = ();
+    fileSystemSynchronizedGroups = (C00000000000000000000004,C00000000000000000000005);
+    name = Energy;
+    packageProductDependencies = (C00000000000000000000018);
+    productName = Energy;
+    productReference = C00000000000000000000006;
+    productType = "com.apple.product-type.application";
+  };
+  C00000000000000000000008 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  C00000000000000000000017 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/attaswift/BigInt.git"; requirement = {kind = exactVersion; version = 5.7.0; }; };
+  C00000000000000000000018 = {isa = XCSwiftPackageProductDependency; package = C00000000000000000000017; productName = BigInt; };
+  C00000000000000000000019 = {isa = PBXBuildFile; productRef = C00000000000000000000018; };
+  C00000000000000000000009 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (C00000000000000000000019); runOnlyForDeploymentPostprocessing = 0; };
+  C0000000000000000000000A = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  C00000000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (C00000000000000000000012,C00000000000000000000013); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  C00000000000000000000011 = {isa = XCConfigurationList; buildConfigurations = (C00000000000000000000014,C00000000000000000000015); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  C00000000000000000000012 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { SWIFT_OPTIMIZATION_LEVEL = "-Onone"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; ONLY_ACTIVE_ARCH = YES; }; };
+  C00000000000000000000013 = {isa = XCBuildConfiguration; name = Release; buildSettings = {SWIFT_COMPILATION_MODE = wholemodule; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; }; };
+  C00000000000000000000014 = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = C00000000000000000000016; buildSettings = {}; };
+  C00000000000000000000015 = {isa = XCBuildConfiguration; name = Release; baseConfigurationReference = C00000000000000000000016; buildSettings = {}; };
+  C00000000000000000000016 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Packaging/Energy.xcconfig; sourceTree = SOURCE_ROOT; };
+ };
+ rootObject = C00000000000000000000001;
+}

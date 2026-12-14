@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>SocketInfo</string>
+<key>CFBundleIconFile</key><string>AppIcon.icns</string>
+<key>CFBundleIdentifier</key><string>local.socketinfo.diagnostics</string>
+<key>CFBundleDisplayName</key><string>Eve Energy Diagnostics</string>
+<key>CFBundleName</key><string>Eve Energy Diagnostics</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleShortVersionString</key><string>0.4</string>
+<key>LSMinimumSystemVersion</key><string>15.4</string>
+<key>NSLocalNetworkUsageDescription</key><string>Discover your Eve Energy socket and read its stored electricity measurements.</string>
+<key>NSBonjourServices</key><array><string>_matter._tcp</string><string>_matterc._udp</string><string>_matterd._udp</string></array>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Matter may check available transports during accessory setup.</string>
+</dict></plist>

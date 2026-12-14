@@ -32,6 +32,7 @@ def bake_surface(
     datum,
     resolution,
     border_raster=None,
+    fade_edges=False,
 ):
     axis = np.linspace(-half_extent, half_extent, resolution)
     x, z = np.meshgrid(axis, axis)
@@ -74,9 +75,23 @@ def bake_surface(
         a = np.array(pts)
         inside |= contains_xy(Polygon(a[ConvexHull(a).vertices]), x, z)
     dist = distance_transform_edt(~inside) * 2 * half_extent / (resolution - 1)
-    blend = np.clip((1250 - dist) / 900, 0, 1)
-    height = np.maximum(0, elevations - datum) * blend * blend * (3 - 2 * blend)
-    assert height[[0, -1]].max() == 0 and height[:, [0, -1]].max() == 0
+    height = np.maximum(0, elevations - datum)
+    if fade_edges:
+        # Keep the surrounding ridges at surveyed height. Fade their shading
+        # into the paper, reaching zero before the edge of the source crop.
+        margin = half_extent - np.maximum(np.abs(x), np.abs(z))
+        blend = np.clip(np.minimum((3300 - dist) / 3000, margin / 1450), 0, 1)
+        fade = np.rint(255 * blend**2 * (3 - 2 * blend)).astype(np.uint8)
+        mask = {"surfaceFade": base64.b64encode(fade).decode()}
+    else:
+        blend = np.clip((1250 - dist) / 900, 0, 1)
+        height = height * blend * blend * (3 - 2 * blend)
+        assert height[[0, -1]].max() == 0 and height[:, [0, -1]].max() == 0
+        mask = {
+            "surveyMask": base64.b64encode(
+                np.packbits(blend.ravel() == 1, bitorder="little")
+            ).decode()
+        }
 
     # Work in the same metre-based relief as the displayed terrain.
     def elevation(point):
@@ -95,9 +110,7 @@ def bake_surface(
         "halfExtent": half_extent,
         "resolution": resolution,
         "datumMeters": datum,
-        "surveyMask": base64.b64encode(
-            np.packbits(blend.ravel() == 1, bitorder="little")
-        ).decode(),
+        **mask,
         "originEPSG31254": origin,
         "decimeters": np.rint(height * 10).astype(int).ravel().tolist(),
         "runs": runs,
@@ -106,7 +119,14 @@ def bake_surface(
 
 
 def bake_geographic_catalogue(
-    catalogue, raster, origin, half_extent, datum, border_raster=None
+    catalogue,
+    raster,
+    origin,
+    half_extent,
+    datum,
+    border_raster=None,
+    *,
+    fade_edges=False,
 ):
     """Project grouped OSM ways into the same metre coordinates as the terrain."""
     project = Transformer.from_crs(4326, 31254, always_xy=True)
@@ -129,5 +149,14 @@ def bake_geographic_catalogue(
         footprint.extend(p for path in paths for p in path)
 
     return bake_surface(
-        runs, lifts, [footprint], raster, origin, half_extent, datum, 513, border_raster
+        runs,
+        lifts,
+        [footprint],
+        raster,
+        origin,
+        half_extent,
+        datum,
+        513,
+        border_raster,
+        fade_edges,
     )

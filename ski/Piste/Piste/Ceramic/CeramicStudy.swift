@@ -28,35 +28,22 @@
           Color(white: 0.96)
           CeramicCanvas(state: state)
             .overlay {
-              ZStack(alignment: .topLeading) {
-                Color.clear
-                ForEach(state.badges) { badge in
-                  let selected = badge.id == state.selection.id
-                  let material = state.selection.materials[badge.id]
-                  Group {
-                    if badge.number == "lift" {
-                      Image(systemName: "cablecar.fill")
-                    } else if badge.number == "flag" {
-                      Image(systemName: "flag.fill")
-                    } else {
-                      Text(verbatim: badge.number)
-                    }
+              if let guide = state.guide {
+                // Commit the paths and their pins in the same frame, even on a fast pan.
+                ZStack {
+                  GuideLines(guide: guide, selection: state.selection, width: state.width)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+                  badges
+                  if let town = state.town, let lift = state.valleyLift {
+                    // Only ease a change of side. The dot tracks the lift exactly.
+                    ValleyStation(offset: town.offset) { state.visit(lift) }
+                      .animation(.easeInOut(duration: 0.2), value: town.side)
+                      .position(town.anchor)
                   }
-                  .font(.system(size: 13, weight: .bold, design: .rounded))
-                  .monospacedDigit()
-                  .foregroundStyle(material.badgeInk(active: selected))
-                  .frame(width: PisteBadge.diameter, height: PisteBadge.diameter)
-                  .background(
-                    selected ? material.selected : material.idle,
-                    in: Circle()
-                  )
-                  .overlay { Circle().strokeBorder(.white, lineWidth: 1.5) }
-                  .shadow(color: .black.opacity(0.16), radius: 1.5, y: 1)
-                  .position(badge.center)
-                }
+                }.drawingGroup()
+              } else {
+                badges
               }
-              .allowsHitTesting(false)
-              .accessibilityHidden(true)
             }
             .ignoresSafeArea()
           if let failure = state.failure {
@@ -164,6 +151,51 @@
       }.tint(.gray).preferredColorScheme(.light)
         .sheet(isPresented: Bindable(state).browsing) { ResortDirectory(state: state) }
     }
+
+    private var badges: some View {
+      ZStack(alignment: .topLeading) {
+        Color.clear
+        ForEach(state.badges) { badge in
+          let selected = badge.id == state.selection.id
+          let material = state.selection.materials[badge.id]
+          Group {
+            if badge.number == "lift" {
+              Image(systemName: "cablecar.fill")
+            } else if badge.number == "flag" {
+              Image(systemName: "flag.fill")
+            } else if state.resort == .kaltenbach {
+              Text(verbatim: badge.number)
+                .lineLimit(1).minimumScaleFactor(0.65)
+                .padding(.horizontal, 2)
+            } else {
+              Text(verbatim: badge.number)
+            }
+          }
+          .font(.system(size: 13, weight: .bold, design: .rounded))
+          .monospacedDigit()
+          .foregroundStyle(material.badgeInk(active: selected))
+          .frame(width: PisteBadge.diameter, height: PisteBadge.diameter)
+          .background(
+            selected ? material.selected : material.idle,
+            in: Circle()
+          )
+          .overlay {
+            Circle().strokeBorder(.white, lineWidth: 1.5)
+            if selected && state.resort == .kaltenbach {
+              Circle().stroke(material.selected, lineWidth: 2).padding(-1)
+            }
+          }
+          .shadow(color: .black.opacity(0.16), radius: 1.5, y: 1)
+          // Follow the curve immediately. Only visibility is animated.
+          .animation(.easeInOut(duration: 0.14)) { view in
+            view.opacity(badge.visible ? 1 : 0)
+          }
+          .position(badge.center)
+        }
+      }
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+    }
   }
 
   private struct ResortDirectory: View {
@@ -270,7 +302,7 @@
           HStack(spacing: 12) {
             ForEach(PisteDifficulty.allCases, id: \.self) { grade in
               HStack(spacing: 4) {
-                Circle().fill(grade.material.idle).frame(width: 9, height: 9)
+                Circle().fill(grade.material(for: state.resort).idle).frame(width: 9, height: 9)
                 Text(grade.label)
               }
             }
@@ -279,12 +311,19 @@
           Picker("Terrain grid", selection: $state.resolution) {
             ForEach([169, 321, 513], id: \.self) { Text("\($0)²").tag($0) }
           }.pickerStyle(.segmented).labelsHidden()
-          slider("Piste width", $previewWidth, 14...80, String(format: "%.1f m", previewWidth)) {
-            editing in
+          let schematic = state.resort == .kaltenbach
+          let widthLabel =
+            schematic
+            ? String(format: "%.0f%%", (previewWidth / 24).squareRoot() * 100)
+            : String(format: "%.1f m", previewWidth)
+          slider("Piste width", $previewWidth, 14...80, widthLabel) { editing in
             if !editing { state.width = previewWidth }
           }
-          slider(
-            "Surface offset", $state.offset, 0...0.5, String(format: "%.0f cm", state.offset * 100))
+          if !schematic {
+            slider(
+              "Surface offset", $state.offset, 0...0.5,
+              String(format: "%.0f cm", state.offset * 100))
+          }
           HStack {
             Text("Map color")
             Spacer()

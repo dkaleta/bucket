@@ -4,16 +4,23 @@
   import QuartzCore
 
   extension PisteDifficulty {
-    var material: PisteMaterial {
+    func material(for resort: CeramicResort) -> PisteMaterial {
+      let guide = resort == .kaltenbach
       switch self {
       case .easy:
-        PisteMaterial(idle: Color(red: 0.59, green: 0.72, blue: 0.83),
-                      selected: Color(red: 0.08, green: 0.46, blue: 0.90))
+        return PisteMaterial(
+          idle: guide
+            ? Color(red: 0.14, green: 0.45, blue: 0.71) : Color(red: 0.59, green: 0.72, blue: 0.83),
+          selected: Color(red: 0.08, green: 0.46, blue: 0.90))
       case .medium:
-        PisteMaterial(idle: Color(red: 0.82, green: 0.64, blue: 0.63),
-                      selected: Color(red: 0.87, green: 0.19, blue: 0.23))
+        return PisteMaterial(
+          idle: guide
+            ? Color(red: 0.81, green: 0.25, blue: 0.24) : Color(red: 0.82, green: 0.64, blue: 0.63),
+          selected: Color(red: 0.87, green: 0.19, blue: 0.23))
       case .difficult:
-        PisteMaterial(idle: Color(white: 0.49), selected: Color(white: 0.17))
+        return PisteMaterial(
+          idle: guide ? Color(red: 0.25, green: 0.26, blue: 0.28) : Color(white: 0.49),
+          selected: Color(white: 0.17))
       }
     }
 
@@ -65,11 +72,15 @@
       return revision
     }
 
-    func configure(runs: [ResortSurface.Feature], lifts: Int, initial: Int) {
+    func configure(resort: CeramicResort, runs: [ResortSurface.Feature], lifts: Int, initial: Int) {
       materials = runs.map { run in
-        run.difficulty?.material ?? PisteMaterial(idle: Color(white: run.isConnector ? 0.77 : 0.73))
+        guard let difficulty = run.difficulty else {
+          return PisteMaterial(idle: Color(white: run.isConnector ? 0.77 : 0.73))
+        }
+        return difficulty.material(for: resort)
       }
-      let lift = PisteMaterial(idle: Color(white: 0.60), selected: Color(red: 1, green: 149 / 255, blue: 0))
+      let lift = PisteMaterial(
+        idle: Color(white: 0.60), selected: Color(red: 1, green: 149 / 255, blue: 0))
       materials += Array(repeating: lift, count: lifts)
       id = initial
       from = materials.indices.map { $0 == initial ? 1 : 0 }
@@ -129,14 +140,24 @@
       switch self {
       case .mayrhofen: ["5", "16", "34", "45", "66", "76"]
       case .zellGerlos: ["10", "15", "21", "31", "36", "42"]
-      case .kaltenbach: ["1", "4", "8", "13", "17"]
+      case .kaltenbach: []  // The guide pins numbers to the schematic curves.
       }
     }
-    var overview: (span: Float, yaw: Float, focus: SIMD2<Float>) {
+    func overview(in size: CGSize) -> (span: Float, yaw: Float, focus: SIMD2<Float>) {
       switch self {
       case .mayrhofen: (13700, -0.86, [-950, -1150])
       case .zellGerlos: (15650, .pi - 0.15, [-390, -450])
-      case .kaltenbach: (12200, -0.30, [0, -230])
+      case .kaltenbach:
+        if size.width < size.height * 0.8 {
+          (max(7550, 13700 * Float(size.width / size.height)), -0.84, [-1160, 100])
+        } else if size.width < size.height * 1.15 {
+          (10800, -0.47, [-750, 250])
+        } else if size.height < 550 {
+          (max(8600, 11600 * Float(size.height / max(size.width, 1))), 0.06, [-270, 750])
+        } else {
+          // Keep the Neuhütten junction under the center as the user zooms.
+          (size.height < 720 ? 10200 : 9750, -0.22, [-970, 10])
+        }
       }
     }
   }
@@ -152,16 +173,45 @@
     @ObservationIgnored private var zoom: Float = 1
     @ObservationIgnored private var targetZoom: Float = 1
     private let resort: CeramicResort
-    private var homeSpan: Float { resort.overview.span }
+    @ObservationIgnored private var viewport = CGSize.zero
+    private var homeSpan: Float { resort.overview(in: viewport).span }
+    func resize(_ size: CGSize) {
+      guard size != viewport else { return }
+      let previous = resort.overview(in: viewport)
+      let next = resort.overview(in: size)
+      viewport = size
+      if zoom == 1 && targetZoom == 1 && focus == previous.focus {
+        yaw += next.yaw - previous.yaw
+        focus = next.focus
+      }
+    }
     init(resort: CeramicResort) {
       self.resort = resort
       reset()
     }
     @ObservationIgnored var surface: ResortSurface?
+    @ObservationIgnored var valley: SIMD2<Float>?
     @ObservationIgnored private var focusHeight: Float = 1050
 
     func frame(_ feature: ResortSurface.Feature) {
-      frame(points: feature.lines.flatMap { $0 } + (feature.location.map { [$0] } ?? []))
+      frame(points: feature.mapLines.flatMap { $0 } + (feature.location.map { [$0] } ?? []))
+      if let valley, feature.guide?.rank == .main, feature.mapLines.first?.contains(valley) == true
+      {
+        // Leave room for both the valley label and the controls below the descent.
+        yaw = -0.22
+        focus = [-3110, 1590]
+        targetZoom = homeSpan / (viewport.width < viewport.height ? 3650 : 4650)
+        zoom = targetZoom
+        focusHeight = surface?.height(at: focus) ?? 1050
+      } else if viewport.width > viewport.height, viewport.height < 750,
+        let pin = feature.guide?.labelFocus
+      {
+        // In a short landscape view the toolbar covers much of the lower slope.
+        // Frame closer to the fixed number when opening a directory entry.
+        let bias = min(0.7, Float(750 - viewport.height) / 580)
+        focus += (pin - focus) * bias
+        focusHeight = surface?.height(at: focus) ?? 1050
+      }
     }
 
     func frame(points: [SIMD2<Float>]) {
@@ -178,8 +228,8 @@
     }
 
     func reset() {
-      yaw = resort.overview.yaw
-      focus = resort.overview.focus
+      yaw = resort.overview(in: viewport).yaw
+      focus = resort.overview(in: viewport).focus
       focusHeight = 1050
       inclination = 51
       fov = 32
@@ -195,9 +245,12 @@
       inclination = min(Self.pitchRange.upperBound, max(Self.pitchRange.lowerBound, pitch))
     }
     func magnify(_ factor: Float) { targetZoom = min(20, max(0.66, targetZoom * factor)) }
-    func metresPerPoint(in size: CGSize) -> Float {
+    private var visibleSpan: Float {
       let lens = tan(fov * .pi / 360) / tan(16 * Float.pi / 180)
-      return homeSpan * lens / (max(1, Float(min(size.width, size.height))) * zoom)
+      return homeSpan * lens / zoom
+    }
+    func metresPerPoint(in size: CGSize) -> Float {
+      visibleSpan / max(1, Float(min(size.width, size.height)))
     }
     private func worldDelta(_ delta: CGPoint, size: CGSize) -> SIMD2<Float> {
       let metres = metresPerPoint(in: size)
@@ -273,7 +326,18 @@
     let id: Int
     let number: String
     let center: CGPoint
+    var visible = true
     static let diameter: CGFloat = 24
+
+    init(id: Int, feature: ResortSurface.Feature, pisteCount: Int, center: CGPoint) {
+      self.id = id
+      self.center = center
+      if let number = feature.number, !number.isEmpty {
+        self.number = number
+      } else {
+        number = id >= pisteCount ? "lift" : "flag"
+      }
+    }
   }
 
   @Observable final class CeramicStudyState {
@@ -295,7 +359,7 @@
         selection.select(first)
       }
       camera.frame(
-        points: features.filter { $0.sector == sector }.flatMap { $0.lines.flatMap { $0 } })
+        points: features.filter { $0.sector == sector }.flatMap { $0.mapLines.flatMap { $0 } })
       browsing = false
     }
 
@@ -305,6 +369,9 @@
       browsing = false
     }
     var badges: [PisteBadge] = []
+    var guide: KaltenbachGuide?
+    var town: ValleyStation.Placement?
+    var valleyLift: Int?
     var resolution = 321
     var width: Float = 24
     var offset: Float = 0.045

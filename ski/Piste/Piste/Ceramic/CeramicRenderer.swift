@@ -6,7 +6,7 @@
   private struct CeramicFrame {
     var camera, sun: simd_float4x4
     var light, pick: SIMD4<Float>
-    var elevationDatum: Float
+    var elevationDatum, fadeEdges: Float
   }
 
   private struct CeramicDraw {
@@ -51,6 +51,8 @@
     private let survey: ResortSurface
     private var terrain: TerrainMesh?
     private var mountain: BufferedMesh?, routes: [BufferedMesh?] = []
+    private var guideAnchors: [[[SIMD3<Float>]]] = []
+    private var townAnchor: SIMD3<Float>?
     private var badgeAnchors: [[SIMD3<Float>]] = []
     private var badgeSelection = -1
     private var badgeCamera: simd_float4x4?
@@ -74,8 +76,10 @@
       survey = try JSONDecoder().decode(ResortSurface.self, from: Data(contentsOf: surveyURL))
       let features = survey.runs + survey.lifts
       guard survey.resolution > 1, survey.decimeters.count == survey.resolution * survey.resolution,
+        survey.surfaceFade == nil || survey.surfaceFade?.count == survey.decimeters.count,
         !features.isEmpty, features.count < 255,
-        features.allSatisfy({ !$0.lines.isEmpty || $0.location != nil })
+        features.allSatisfy({ !$0.lines.isEmpty || $0.location != nil }),
+        state.resort != .kaltenbach || features.allSatisfy({ $0.guide?.paths.isEmpty == false })
       else { throw CeramicError.resources }
       let connectors = survey.runs.indices.filter { features[$0].isConnector }
       paintOrder =
@@ -84,9 +88,15 @@
       state.pisteCount = survey.runs.count
       state.features = features
       state.selection.configure(
-        runs: survey.runs, lifts: survey.lifts.count,
+        resort: state.resort, runs: survey.runs, lifts: survey.lifts.count,
         initial: survey.runs.firstIndex { $0.number == state.resort.initialNumber } ?? 0)
       state.camera.surface = survey
+      if state.resort == .kaltenbach,
+        let id = survey.lifts.firstIndex(where: { $0.name == "Hochzillertal III" })
+      {
+        state.valleyLift = survey.runs.count + id
+        state.camera.valley = survey.lifts[id].lines.first?.first
+      }
       device = d
       queue = q
       let lib = try d.makeLibrary(source: String(contentsOf: url, encoding: .utf8), options: nil)
@@ -137,7 +147,8 @@
 
     private func updateGeometry() {
       let n = state.resolution
-      let width = state.width
+      let schematic = state.resort == .kaltenbach
+      let width = schematic ? 0 : state.width
       guard n != requestedResolution || width != requestedWidth else { return }
       requestedResolution = n
       requestedWidth = width
@@ -147,6 +158,8 @@
       pending = Task { [weak self] in
         let job = Task.detached(priority: .userInitiated) {
           let ground = cached ?? TerrainMesh(n, surface: survey)
+          // The guide owns both drawing and picking, including at the closest zoom.
+          if schematic { return (ground, [MountainMeshData]()) }
           let paths = survey.runs.map {
             PisteGeometry(
               lines: $0.lines, width: $0.ribbonWidth(width), terrain: ground
@@ -167,13 +180,22 @@
           if let newMountain {
             mountain = newMountain
             terrain = ground
-            badgeAnchors = state.features.map { feature in
-              if let point = feature.location { return [ground.sample(at: point).point] }
-              if let sites = feature.labelSites { return sites.map { ground.sample(at: $0).point } }
-              // Longest branch first. Try other pieces when a ridge hides its label.
-              return feature.lines.prefix(4).flatMap { points in
-                [0.45, 0.73, 0.2].map { fraction in
-                  ground.sample(at: points[Int(Double(points.count - 1) * fraction)]).point
+            if schematic {
+              guideAnchors = state.features.map { feature in
+                feature.mapLines.map { line in line.map { ground.sample(at: $0).point } }
+              }
+              townAnchor = state.camera.valley.map { ground.sample(at: $0).point }
+            } else {
+              badgeAnchors = state.features.map { feature in
+                if let point = feature.location { return [ground.sample(at: point).point] }
+                if let sites = feature.labelSites {
+                  return sites.map { ground.sample(at: $0).point }
+                }
+                // Longest branch first. Try other pieces when a ridge hides its label.
+                return feature.lines.prefix(4).flatMap { points in
+                  [0.45, 0.73, 0.2].map { fraction in
+                    ground.sample(at: points[Int(Double(points.count - 1) * fraction)]).point
+                  }
                 }
               }
             }
@@ -202,40 +224,72 @@
       let radius = PisteBadge.diameter / 2
       var badges: [PisteBadge] = []
       let selected = state.selection.id
-      let overviewNumbers = state.resort.overviewNumbers
+      func project(_ anchor: SIMD3<Float>, checkingVisibility: Bool) -> CGPoint? {
+        let clip = camera * SIMD4<Float>(anchor, 1)
+        guard clip.w > 0, clip.z > 0, clip.z < clip.w else { return nil }
+        let ndc = clip / clip.w
+        if checkingVisibility {
+          // Trace toward the near plane so a label cannot show through a nearer ridge.
+          let near = inverse * SIMD4<Float>(ndc.x, ndc.y, 0, 1)
+          let end = SIMD3(near.x, near.y, near.z) / near.w
+          guard terrain.isVisible(from: end, to: anchor) else { return nil }
+        }
+        return CGPoint(
+          x: CGFloat(1 + ndc.x) * viewport.width / 2,
+          y: CGFloat(1 - ndc.y) * viewport.height / 2)
+      }
+
+      if state.resort == .kaltenbach {
+        state.guide = KaltenbachGuide(
+          anchors: guideAnchors, features: state.features, pisteCount: state.pisteCount,
+          selected: selected, viewport: viewport, area: area,
+          metresPerPoint: state.camera.metresPerPoint(in: viewport),
+          terrain: terrain
+        ) { anchor in
+          project(anchor, checkingVisibility: true)
+        }
+      }
+      if let townAnchor {
+        let point = project(townAnchor, checkingVisibility: true)
+        state.town = point.flatMap {
+          var stationArea = area
+          // Outside the central control bar, the label can use the bottom margin.
+          if abs($0.x - area.midX) > 235 { stationArea.size.height += 76 }
+          return ValleyStation.Placement(anchor: $0, area: stationArea, guide: state.guide)
+        }
+      }
+
+      if let guide = state.guide {
+        let placed = guide.badges(area: area, town: state.town?.bounds, previous: state.badges)
+        if placed != state.badges { state.badges = placed }
+        return
+      }
       let overview = state.camera.metresPerPoint(in: viewport) > 12
+      let overviewNumbers = state.resort.overviewNumbers
       let numbered = survey.runs.indices.filter {
-        $0 != selected && !(survey.runs[$0].number ?? "").isEmpty
-          && (!overview || overviewNumbers.contains(survey.runs[$0].number ?? ""))
+        guard $0 != selected, let number = survey.runs[$0].number, !number.isEmpty else {
+          return false
+        }
+        return !overview || overviewNumbers.contains(number)
       }
       for index in [selected] + numbered {
         let feature = state.features[index]
-        let anchors = badgeAnchors[index]
-        for anchor in anchors {
-          let clip = camera * SIMD4<Float>(anchor, 1)
-          guard clip.w > 0, clip.z > 0, clip.z < clip.w else { continue }
-          let ndc = clip / clip.w
-          let center = CGPoint(
-            x: CGFloat(1 + ndc.x) * viewport.width / 2,
-            y: CGFloat(1 - ndc.y) * viewport.height / 2)
-          guard
-            area.insetBy(dx: radius, dy: radius).contains(center),
-            !badges.contains(where: {
+        func available(_ center: CGPoint) -> Bool {
+          area.insetBy(dx: radius, dy: radius).contains(center)
+            && !badges.contains(where: {
               let sameNumber = $0.number == feature.number
               return hypot($0.center.x - center.x, $0.center.y - center.y)
                 < (sameNumber ? 150 : 2 * radius + 9)
             })
-          else { continue }
-          // Trace toward the near plane so a badge cannot show through a nearer ridge.
-          let near = inverse * SIMD4<Float>(ndc.x, ndc.y, 0, 1)
-          let end = SIMD3(near.x, near.y, near.z) / near.w
-          guard terrain.isVisible(from: end, to: anchor) else { continue }
+        }
+        let site = badgeAnchors[index].lazy.compactMap { anchor -> CGPoint? in
+          guard let center = project(anchor, checkingVisibility: false), available(center)
+          else { return nil }
+          return project(anchor, checkingVisibility: true)
+        }.first
+        if let center = site {
           badges.append(
-            PisteBadge(
-              id: index,
-              number: feature.number?.isEmpty == false
-                ? feature.number! : (index >= state.pisteCount ? "lift" : "flag"), center: center))
-          break
+            PisteBadge(id: index, feature: feature, pisteCount: state.pisteCount, center: center))
         }
       }
       if badges != state.badges { state.badges = badges }
@@ -244,10 +298,12 @@
     func pick(at normalized: CGPoint) {
       let x = normalized.x * badgeViewport.width
       let y = normalized.y * badgeViewport.height
-      if let badge = state.badges.min(by: {
+      if let badge = state.badges.lazy.filter(\.visible).min(by: {
         hypot($0.center.x - x, $0.center.y - y) < hypot($1.center.x - x, $1.center.y - y)
       }), hypot(badge.center.x - x, badge.center.y - y) <= PisteBadge.diameter / 2 {
         state.selection.select(badge.id)
+      } else if let guide = state.guide {
+        if let id = guide.pick(CGPoint(x: x, y: y)) { state.selection.select(id) }
       } else {
         tap = (normalized, state.selection.beginPick())
       }
@@ -281,15 +337,15 @@
       }
       bind(.init(albedo: [0.903, 0.898, 0.878, 1]), to: enc)
       mountain?.draw(enc)
-      if !picking { enc.setRenderPipelineState(pigment) }
-      // Test every coat against the mountain. Overlapping paint never owns terrain depth.
-      enc.setDepthStencilState(paintDepth)
-      let selected = state.selection.id
-      for i in paintOrder where i != selected {
-        bind(materials[i], to: enc)
-        routes[i]?.draw(enc)
-      }
-      if routes.indices.contains(selected) {
+      if !routes.isEmpty {
+        if !picking { enc.setRenderPipelineState(pigment) }
+        // Test every coat against the mountain. Overlapping paint never owns terrain depth.
+        enc.setDepthStencilState(paintDepth)
+        let selected = state.selection.id
+        for i in paintOrder where i != selected {
+          bind(materials[i], to: enc)
+          routes[i]?.draw(enc)
+        }
         bind(materials[selected], to: enc)
         routes[selected]?.draw(enc)
       }
@@ -343,6 +399,7 @@
     func draw(in view: MTKView) {
       updateGeometry()
       let now = CACurrentMediaTime()
+      state.camera.resize(view.bounds.size)
       state.camera.advance(Float(min(0.05, now - lastFrame)))
       lastFrame = now
       guard let cmd = queue.makeCommandBuffer(), let drawable = view.currentDrawable,
@@ -353,7 +410,7 @@
         camera: state.camera.matrix(
           aspect: Float(drawable.texture.width) / Float(drawable.texture.height)),
         sun: state.light.matrix, light: .init(light, state.light.shadow), pick: .zero,
-        elevationDatum: survey.datumMeters)
+        elevationDatum: survey.datumMeters, fadeEdges: survey.surfaceFade == nil ? 0 : 1)
       if let terrain {
         let top = view.safeAreaInsets.top + 54
         let bottom = view.safeAreaInsets.bottom + 96
@@ -372,9 +429,10 @@
         e.endEncoding()
         lastLight = light
       }
-      let weights = state.selection.weights(now)
-      let materials = state.selection.materials.enumerated().map { i, m in
-        CeramicDraw(albedo: .init(m.albedo(weights[i]), 1), offset: state.offset, id: UInt32(i + 1))
+      let weights = routes.isEmpty ? [] : state.selection.weights(now)
+      let materials = routes.indices.map { i in
+        let ink = state.selection.materials[i].albedo(weights[i])
+        return CeramicDraw(albedo: .init(ink, 1), offset: state.offset, id: UInt32(i + 1))
       }
       if let e = cmd.makeRenderCommandEncoder(descriptor: display) {
         drawScene(e, frame: &f, materials: materials, picking: false)

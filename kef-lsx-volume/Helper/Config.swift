@@ -7,10 +7,9 @@
 //     Mac UI stays in sync.
 //  3. Pin the real USB device's host volume at 0 dB so the USB path is bit-transparent.
 //  4. When macOS makes the real USB device the default output (e.g. on plug-in),
-//     switch the default output to the proxy device instead. When the USB link
-//     drops, macOS moves the default output elsewhere (built-in speakers); if the
-//     proxy was the default at that moment, restore it once the real device is back.
-//     A deliberate device change by the user while USB is unplugged cancels that.
+//     switch to the proxy. If the USB link stays down for two seconds, move playback
+//     from the proxy to the built-in speakers. Switch back from the built-in speakers
+//     when USB returns, leaving other outputs such as headphones alone.
 //  5. Optional, off by default: the same restore for the default *input* device
 //     (`restoreInputUIDPrefix`), for setups where the microphone shares the USB hub.
 //     Unrelated to the speaker itself; kept generic and opt-in on purpose.

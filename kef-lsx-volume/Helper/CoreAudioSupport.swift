@@ -39,9 +39,25 @@ func allDevices() -> [AudioObjectID] {
     return ids
 }
 
-func findProxy() -> AudioObjectID? { allDevices().first { getString($0, kAudioDevicePropertyDeviceUID) == proxyUID } }
+func findProxy(in devices: [AudioObjectID] = allDevices()) -> AudioObjectID? {
+    devices.first { getString($0, kAudioDevicePropertyDeviceUID) == proxyUID }
+}
 func findInput() -> AudioObjectID? {
     guard let prefix = Config.restoreInputUIDPrefix else { return nil }
     return allDevices().first { getString($0, kAudioDevicePropertyDeviceUID).hasPrefix(prefix) }
 }
-func findReal() -> AudioObjectID? { allDevices().first { getString($0, kAudioDevicePropertyModelUID).contains(realModelMatch) } }
+func findReal(in devices: [AudioObjectID] = allDevices()) -> AudioObjectID? {
+    devices.first { getString($0, kAudioDevicePropertyModelUID).contains(realModelMatch) }
+}
+
+func findBuiltInSpeakers(in devices: [AudioObjectID]) -> AudioObjectID? {
+    let output = kAudioObjectPropertyScopeOutput
+    return devices.first { device in
+        guard getProp(device, addr(kAudioDevicePropertyTransportType), UInt32(0)) == kAudioDeviceTransportTypeBuiltIn,
+              getProp(device, addr(kAudioDevicePropertyDeviceCanBeDefaultDevice, output), UInt32(0)) == 1 else { return false }
+        // The headphone jack can also be a built-in output. Check the speaker UID or
+        // the internal speaker data source ('ispk') on Macs with a shared output.
+        return getString(device, kAudioDevicePropertyDeviceUID) == "BuiltInSpeakerDevice" ||
+            getProp(device, addr(kAudioDevicePropertyDataSource, output), UInt32(0)) == 0x6973706B
+    }
+}

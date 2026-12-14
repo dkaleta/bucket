@@ -182,8 +182,11 @@ key more units: 59 → 65 is 6 units, which is 3.5 dB, about as big as every oth
 Waking from standby or reconnecting the cable makes the LSX II disappear from USB and come back.
 Several things used to go wrong then; the app now handles them:
 
-- macOS switched the output to the internal speakers and never switched back. The app restores
-  "KEF LSX II" as output, unless you deliberately picked something else, such as AirPods.
+- When you unplug the USB cable or Thunderbolt display, the app switches playback from
+  "KEF LSX II" to the Mac’s built-in speakers after two seconds. This delay lets brief USB
+  resets pass without switching outputs. When USB returns, the app switches back from the
+  built-in speakers to "KEF LSX II". If you’re using another output such as AirPods, it
+  leaves that output selected. You can turn this off with "Keep proxy as default output".
 - The speaker sometimes reset its own volume. A jump of 25 or more without a change on the Mac is
   treated as a reset, and the Mac's value is sent again.
 - The USB device could come back at a different sample rate. The app pins it to 96 kHz / 24-bit, and
@@ -302,7 +305,7 @@ users…" in the menu writes the current user's values there (admin prompt), as 
 | --- | --- | --- |
 | `speakerHost` | *(empty: Bonjour)* | Optional fixed hostname / IP of the speaker. By default the app finds the LSX II itself via Bonjour (`_http._tcp` service "LSX II", host `lsxii-<mac>.local`) |
 | `minSpeakerVolume` / `maxSpeakerVolume` | `12` / `65` | Speaker value of the first (1/16) and of the last key step; Mac 0 = speaker 0 + mute |
-| `autoSwitchDefault` | `true` | Keep/restore the proxy as default output |
+| `autoSwitchDefault` | `true` | Switch between the KEF proxy and built-in speakers when USB connects or disconnects |
 | `autoWakeOnPlayback` | `true` | When the Mac plays audio for ≥ 2 s while the speaker is in standby, wake it and select USB (other active sources are never switched) |
 | `showVolumeInMenuBar` | `true` | Show the speaker volume next to the menu bar symbol |
 | `resetJumpThreshold` | `25` | Speaker jump treated as a speaker-side reset |

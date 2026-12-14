@@ -45,7 +45,7 @@ $(HELPER): $(HELPER_SRC) Helper/Info.plist $(BUILD)/AppIcon.icns
 
 TEST_BIN := $(BUILD)/config-tests
 
-# Pure-function tests: volume mapping (Helper/Config.swift), discovery match rule, setData reply check.
+# Pure-function tests for volume mapping, output routing, discovery and speaker replies.
 test: $(TEST_BIN) test-install test-install-prebuilt test-uninstall
 	$(TEST_BIN)
 
@@ -62,9 +62,9 @@ test-install-prebuilt:
 test-uninstall:
 	Tests/uninstall_dry_run.sh
 
-$(TEST_BIN): Helper/Config.swift Helper/SpeakerDiscovery.swift Helper/Speaker.swift Tests/ConfigTests.swift
+$(TEST_BIN): Helper/Config.swift Helper/OutputRouting.swift Helper/SpeakerDiscovery.swift Helper/Speaker.swift Tests/ConfigTests.swift
 	mkdir -p $(BUILD)
-	swiftc $(SWIFTFLAGS) -module-name ConfigTests -o $@ Helper/Config.swift Helper/SpeakerDiscovery.swift Helper/Speaker.swift Tests/ConfigTests.swift
+	swiftc $(SWIFTFLAGS) -module-name ConfigTests -o $@ $^
 
 clean:
 	rm -rf $(BUILD)

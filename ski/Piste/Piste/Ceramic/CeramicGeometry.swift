@@ -25,11 +25,36 @@
   }
 
   nonisolated struct ResortSurface: Decodable, Sendable {
+    struct Guide: Decodable, Sendable {
+      enum Rank: String, Decodable, Sendable {
+        case main, regular, variant, local, twin
+      }
+      let rank: Rank
+      let paths: [[SIMD2<Float>]]
+      /// Zero-based knot index plus a fraction of the next curve. The middle
+      /// of the knot sequence is a good default for short branches and lifts.
+      private let labelAt: CGFloat?
+      var labelAnchor: (segment: Int, t: CGFloat)? {
+        guard let path = paths.first, path.count >= 2 else { return nil }
+        let value = labelAt ?? CGFloat(path.count - 1) / 2
+        guard value >= 0, value < CGFloat(path.count - 1) else { return nil }
+        return (Int(value), value - floor(value))
+      }
+
+      var labelFocus: SIMD2<Float>? {
+        guard let line = paths.first, let anchor = labelAnchor else { return nil }
+        let start = line[anchor.segment]
+        return start + (line[anchor.segment + 1] - start) * Float(anchor.t)
+      }
+    }
+
     struct Feature: Decodable, Sendable {
       let number: String?
       let name: String
       let sector: String
       let lines: [[SIMD2<Float>]]
+      let guide: Guide?
+      var mapLines: [[SIMD2<Float>]] { guide?.paths ?? lines }
       let location: SIMD2<Float>?
       let labelSites: [SIMD2<Float>]?
       let practiceArea: Bool?
@@ -48,6 +73,7 @@
     let resolution: Int
     let decimeters: [Int16]
     let surveyMask: Data?
+    let surfaceFade: Data?
     let datumMeters: Float
     let lifts: [Feature]
     let runs: [Feature]
@@ -70,6 +96,7 @@
     let halfExtent: Float
     let resolution: Int
     let spacing: Float
+    private let highestPoint: Float
     let data: MountainMeshData
 
     init(_ resolution: Int, surface: ResortSurface) {
@@ -84,6 +111,7 @@
           heights[j * resolution + i] = surface.height(at: p)
         }
       }
+      highestPoint = heights.max() ?? 0
       func h(_ i: Int, _ j: Int) -> Float {
         heights[min(resolution - 1, max(0, j)) * resolution + min(resolution - 1, max(0, i))]
       }
@@ -113,20 +141,28 @@
           let sourceCol = Int(
             (Double(i * (surface.resolution - 1)) / Double(resolution - 1)).rounded())
           let bit = sourceRow * surface.resolution + sourceCol
-          let hasSurvey =
-            surface.surveyMask.map {
-              bit / 8 < $0.count && ($0[bit / 8] & (1 << (bit % 8))) != 0
-            } ?? false
+          let weight: Float
+          if let fade = surface.surfaceFade {
+            weight = Float(fade[bit]) / 255
+          } else if let mask = surface.surveyMask, bit / 8 < mask.count {
+            weight = mask[bit / 8] & (1 << (bit % 8)) != 0 ? 1 : 0
+          } else {
+            weight = 0
+          }
           mesh.vertices.append(
             .init(
               point: [Float(i) * step - halfExtent, y, Float(j) * step - halfExtent],
-              normalAO: .init(normal, 1 - blocked / 8), contour: hasSurvey ? 1 : 0))
+              normalAO: .init(normal, 1 - blocked / 8), contour: weight))
           if i + 1 < resolution && j + 1 < resolution {
             let a = UInt32(j * resolution + i)
             let d = a + UInt32(resolution)
             mesh.indices += [a, d, d + 1, a, d + 1, a + 1]
           }
         }
+      }
+      if surface.surfaceFade != nil {
+        data = mesh
+        return
       }
       // Extend the level perimeter into a seamless studio floor.
       let k = UInt32(mesh.vertices.count)
@@ -158,9 +194,23 @@
       let ray = eye - anchor
       let steps = max(1, Int(ceil(simd_length(SIMD2(ray.x, ray.z)) / (spacing * 0.5))))
       for i in 1..<steps {
-        let p = anchor + ray * (Float(i) / Float(steps))
-        if abs(p.x) >= halfExtent || abs(p.z) >= halfExtent { break }
-        if sample(at: [p.x, p.z]).point.y > p.y + 0.2 { return false }
+        let t = Float(i) / Float(steps)
+        let y = anchor.y + ray.y * t
+        if y >= highestPoint && ray.y >= 0 { break }
+        // Test the same triangle as sample(at:), without interpolating normals,
+        // contours and lighting for every step along every guide sightline.
+        let x = (anchor.x + ray.x * t + halfExtent) / spacing
+        let z = (anchor.z + ray.z * t + halfExtent) / spacing
+        guard x > 0, z > 0, x < Float(resolution - 1), z < Float(resolution - 1) else { break }
+        let column = Int(x)
+        let row = Int(z)
+        let u = x - Float(column)
+        let v = z - Float(row)
+        let index = row * resolution + column
+        let a = data.vertices[index].positionAndContour.y
+        let b = data.vertices[index + (v > u ? resolution : 1)].positionAndContour.y
+        let c = data.vertices[index + resolution + 1].positionAndContour.y
+        if a + abs(u - v) * (b - a) + min(u, v) * (c - a) > y + 0.2 { return false }
       }
       return true
     }

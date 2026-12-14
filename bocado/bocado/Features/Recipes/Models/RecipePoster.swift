@@ -35,17 +35,23 @@ struct PosterDish: Identifiable, Hashable {
 
     static let samples: [PosterDish] = [
         PosterDish(
-            "Shoyu\nRamen", name: "Shoyu Ramen",
-            summary: "Springy noodles in a soy-seasoned broth with chashu, a jammy egg and nori.",
-            minutes: 35, colors: (0xFFF0D9, 0x920C26, 0xF34C14), illustration: .ramenPoster,
-            ingredients: ["Ramen noodles": "2 portions", "Pork belly": "250 g", "Eggs": "2", "Scallions": "3",
-                          "Soy sauce": "3 tbsp", "Chicken stock": "900 ml", "Nori": "2 sheets"],
+            "Curry\nRamen", name: "Coconut Curry Beef Ramen",
+            summary: "Ramen noodles in a creamy Thai red curry broth with browned beef, jammy eggs and lime.",
+            minutes: 25, colors: (0xFFF0D9, 0x920C26, 0xF34C14), illustration: .ramenPoster,
+            ingredients: [
+                "ramen noodles": "2 portions of", "beef mince": "250 g", "eggs": "2",
+                "beef broth": "500 ml", "coconut milk": "200 ml", "Thai red curry paste": "1–1½ tbsp",
+                "garlic cloves": "2", "grated ginger": "1 tsp", "soy sauce": "1 tbsp",
+                "fish sauce (optional)": "½ tsp", "lime": "1", "bok choy or a handful of spinach": "1 small",
+                "sliced spring onions": "Some", "chili oil": "A drizzle of", "neutral oil": "A little"
+            ],
             steps: [
-                "Sear the pork belly until browned, then simmer it in the stock with half the soy sauce for 25 minutes.",
-                "Boil the eggs for 6½ minutes, cool them in cold water, then peel and halve.",
-                "Cook the noodles until just tender and divide between two bowls.",
-                "Season the broth with the remaining soy sauce and ladle it over the noodles.",
-                "Top with sliced pork, egg, scallions and nori."
+                "Boil the eggs for about 7 minutes. Cool in cold water, then peel and halve.",
+                "Heat a little neutral oil in a pan. Brown the beef mince, breaking it up as it cooks. Stir in 1 tsp soy sauce and set aside.",
+                "Heat a little neutral oil in a saucepan. Mince the garlic and cook it with the ginger for 30 seconds. Stir in the curry paste and cook for another 30 seconds.",
+                "Add the beef broth and coconut milk. Simmer gently for 6–8 minutes, then season with the remaining soy sauce, fish sauce if using, and lime juice to taste.",
+                "Cook the noodles separately according to the package. Add the sliced bok choy or spinach for the last minute, then drain.",
+                "Divide the noodles and greens between two bowls. Pour over the broth, add the beef and eggs, and finish with sliced spring onions and chili oil."
             ]
         ),
         PosterDish(

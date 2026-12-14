@@ -14,7 +14,8 @@ final class Controller {
     var lastKnownSpeaker: Int?         // last value read from the speaker
     var expectedProxyScalar: Float32?  // value we set on the proxy ourselves (echo suppression)
     var proxyIsDefault = false          // last observed: default output == proxy
-    var restoreProxyOnReturn = false    // default left the proxy only because the USB device vanished
+    private var outputRouting = OutputRouting()
+    private var pendingFallback: DispatchWorkItem?
     var input: AudioObjectID?           // configured input device, if present
     var realListenersFor: AudioObjectID?
     var onConsole = true
@@ -59,7 +60,7 @@ final class Controller {
     /// Called by the UI after a setting changed: re-evaluate devices and re-apply the Mac value with the new range.
     func settingsChanged(pushVolume: Bool) {
         queue.async {
-            self.rescan(); self.checkDefaultOutput(); self.checkDefaultInput()
+            self.rescan(); self.checkDefaultInput()
             if pushVolume { self.pushProxyToSpeaker(reason: "settings changed") }
         }
     }
@@ -93,16 +94,16 @@ final class Controller {
     }
 
     func start() {
-        var devAddr = addr(kAudioHardwarePropertyDevices)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &devAddr, queue) { _, _ in self.rescan() }
-        var defAddr = addr(kAudioHardwarePropertyDefaultOutputDevice)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defAddr, queue) { _, _ in self.checkDefaultOutput() }
-        var defInAddr = addr(kAudioHardwarePropertyDefaultInputDevice)
-        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defInAddr, queue) { _, _ in self.checkDefaultInput() }
-        queue.async { self.rescan(); self.checkDefaultOutput(); self.checkDefaultInput() }
         onConsole = isConsoleSession()
         if onConsole { consoleGainedAt = Date() }
         log("console session: \(onConsole)")
+        var devAddr = addr(kAudioHardwarePropertyDevices)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &devAddr, queue) { _, _ in self.rescan() }
+        var defAddr = addr(kAudioHardwarePropertyDefaultOutputDevice)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defAddr, queue) { _, _ in self.rescan() }
+        var defInAddr = addr(kAudioHardwarePropertyDefaultInputDevice)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &defInAddr, queue) { _, _ in self.checkDefaultInput() }
+        queue.async { self.rescan(); self.checkDefaultInput() }
         speaker.onPersistentFailure = { [weak self] in self?.queue.async { self?.speakerPersistentlyUnreachable() } }
         let poll = DispatchSource.makeTimerSource(queue: queue)
         poll.schedule(deadline: .now() + 1, repeating: Config.pollInterval)
@@ -178,6 +179,7 @@ final class Controller {
             self.pinTimer?.cancel()
             self.sourceTimer?.cancel()
             self.pendingWake?.cancel()
+            self.pendingFallback?.cancel()
             self.onConsole = false
             self.finishNativeHandoff(done)
         }
@@ -221,10 +223,11 @@ final class Controller {
     var pollTimer: DispatchSourceTimer?
     var pinTimer: DispatchSourceTimer?
 
-    func rescan() {
+    func rescan(confirmedDisconnect: Bool = false) {
         guard onConsole else { return }
-        let p = findProxy()
-        let r = findReal()
+        let devices = allDevices()
+        let p = findProxy(in: devices)
+        let r = findReal(in: devices)
         if p != proxy { log("proxy device: \(p.map(String.init) ?? "none")") }
         let realReappeared = r != real && r != nil
         proxy = p   // before pinning: the USB unmute depends on the proxy volume
@@ -234,6 +237,7 @@ final class Controller {
         // The Mac's value is the user's last intent: push it, never pull a reset value into the Mac.
         if realReappeared, listenersInstalledFor == p, p != nil { pushProxyToSpeaker(reason: "real device reappeared") }
         if r != nil, p != nil { firstRunDefaultOutput() }
+        checkDefaultOutput(devices: devices, confirmedDisconnect: confirmedDisconnect)
         let i = findInput()
         let inputReappeared = i != input && i != nil
         if i != input { log("input device: \(i.map(String.init) ?? "none")") }
@@ -245,15 +249,6 @@ final class Controller {
                 let err = setProp(AudioObjectID(kAudioObjectSystemObject), addr(kAudioHardwarePropertyDefaultInputDevice), i)
                 log("input device back; restored it as default input (was \(def.map(String.init) ?? "none"), \(err))")
                 inputIsDefault = err == noErr
-            }
-        }
-        if realReappeared, restoreProxyOnReturn, Config.autoSwitchDefault, let p {
-            restoreProxyOnReturn = false
-            let def = getProp(AudioObjectID(kAudioObjectSystemObject), addr(kAudioHardwarePropertyDefaultOutputDevice), AudioObjectID(0))
-            if def != p {
-                let err = setProp(AudioObjectID(kAudioObjectSystemObject), addr(kAudioHardwarePropertyDefaultOutputDevice), p)
-                log("real device back; restored proxy as default output (was \(def.map(String.init) ?? "none"), \(err))")
-                proxyIsDefault = err == noErr
             }
         }
         if let p, listenersInstalledFor != p {
@@ -408,28 +403,31 @@ final class Controller {
         }
     }
 
-    func checkDefaultOutput() {
-        guard onConsole, Config.autoSwitchDefault else { return }
-        guard let def = getProp(AudioObjectID(kAudioObjectSystemObject), addr(kAudioHardwarePropertyDefaultOutputDevice), AudioObjectID(0)) else { return }
-        let p = proxy ?? findProxy()
-        if let r = real ?? findReal(), def == r, let p {
-            let err = setProp(AudioObjectID(kAudioObjectSystemObject), addr(kAudioHardwarePropertyDefaultOutputDevice), p)
-            log("default output was real LSX II; switched to proxy (\(err))")
-            proxyIsDefault = err == noErr
+    private func checkDefaultOutput(devices: [AudioObjectID], confirmedDisconnect: Bool) {
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        guard let current = getProp(system, defaultOutput, AudioObjectID(0)) else { return }
+        proxyIsDefault = current == proxy
+        let action = outputRouting.update(enabled: Config.autoSwitchDefault, current: current,
+                                          proxy: proxy, usb: real, speakers: findBuiltInSpeakers(in: devices),
+                                          confirmedDisconnect: confirmedDisconnect)
+        if action == .waitForUSB {
+            // A short USB reset during wake or a source change should not play audio
+            // through the laptop. Re-read both devices and the user's choice at expiry.
+            guard pendingFallback == nil else { return }
+            let work = DispatchWorkItem { [weak self] in
+                self?.pendingFallback = nil
+                self?.rescan(confirmedDisconnect: true)
+            }
+            pendingFallback = work
+            queue.asyncAfter(deadline: .now() + 2, execute: work)
             return
         }
-        if def == p {
-            proxyIsDefault = true
-            restoreProxyOnReturn = false
-        } else if proxyIsDefault, findReal() == nil {
-            // Lost the default because the USB device went away, not by user choice.
-            proxyIsDefault = false
-            restoreProxyOnReturn = true
-            log("default output left proxy while USB device absent (now \(def)); will restore on return")
-        } else {
-            proxyIsDefault = false
-            restoreProxyOnReturn = false
-        }
+        pendingFallback?.cancel()
+        pendingFallback = nil
+        guard case let .select(target) = action else { return }
+        let err = setProp(system, defaultOutput, target)
+        log("default output: \(current) -> \(target == proxy ? "KEF proxy" : "built-in speakers") (\(err))")
+        if err == noErr { proxyIsDefault = target == proxy }
     }
 }
 
@@ -442,7 +440,7 @@ extension Controller {
             if now {
                 consoleGainedAt = Date()
                 speaker.resetSession(reason: "session became console")
-                rescan(); checkDefaultOutput(); checkDefaultInput(); pushProxyToSpeaker(reason: "session became console")
+                rescan(); checkDefaultInput(); pushProxyToSpeaker(reason: "session became console")
             }
         }
     }

@@ -1,7 +1,7 @@
 #include <metal_stdlib>
 using namespace metal;
 struct Vertex {float4 positionAndContour; float4 normalAO;};
-struct Frame {float4x4 camera, sun; float4 light, pick; float elevationDatum;};
+struct Frame {float4x4 camera, sun; float4 light, pick; float elevationDatum, fadeEdges;};
 struct Material {float4 albedo; float offset; uint id;};
 struct Surface {float4 position [[position]]; float4 normalAO; float4 shadow; float2 contour;};
 static float4 positionAt(Vertex v,constant Material &m) {
@@ -58,7 +58,9 @@ static float terrainLighting(Surface in, constant Frame &f, depth2d<float> shado
 }
 fragment float4 ceramicShade(Surface in [[stage_in]],constant Frame &f [[buffer(1)]],
                              constant Material &m [[buffer(2)]],depth2d<float> shadow [[texture(0)]]) {
-    return float4(m.albedo.rgb * terrainLighting(in, f, shadow), 1);
+    float lighting = terrainLighting(in, f, shadow);
+    if (f.fadeEdges > 0) lighting = mix(1.0, lighting, in.contour.y);
+    return float4(m.albedo.rgb * lighting, 1);
 }
 
 // Use the same ground light for every branch, including overlapping switchbacks.

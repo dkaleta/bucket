@@ -1,0 +1,29 @@
+PRODUCT_BUNDLE_IDENTIFIER = local.socketinfo.diagnostics
+PRODUCT_NAME = Energy
+PRODUCT_MODULE_NAME = SocketInfo
+DEVELOPMENT_TEAM = 997AN758VF
+CODE_SIGN_STYLE = Automatic
+CODE_SIGN_ENTITLEMENTS = Packaging/Energy.entitlements
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator macosx
+SDKROOT = auto
+IPHONEOS_DEPLOYMENT_TARGET = 18.4
+MACOSX_DEPLOYMENT_TARGET = 15.4
+TARGETED_DEVICE_FAMILY = 1,2
+SUPPORTS_MACCATALYST = NO
+SWIFT_VERSION = 6.0
+CLANG_ENABLE_MODULES = YES
+CURRENT_PROJECT_VERSION = 5
+CURRENT_PROJECT_VERSION[sdk=iphone*] = 6
+MARKETING_VERSION = 0.4
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_FILE = Packaging/Platforms.plist
+INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.utilities
+ASSETCATALOG_COMPILER_APPICON_NAME[sdk=iphone*] = AppIcon
+PRODUCT_NAME[sdk=macosx*] = Eve Energy Diagnostics
+EXECUTABLE_NAME[sdk=macosx*] = SocketInfo
+INFOPLIST_FILE[sdk=macosx*] = Packaging/Info.plist
+EXCLUDED_SOURCE_FILE_NAMES[sdk=iphone*] = AppIcon.icns
