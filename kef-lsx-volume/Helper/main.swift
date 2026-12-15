@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 // Opening the installed app from Finder after Quit should resume the same supervised job.
 if !CommandLine.arguments.contains("--launch-agent"),
-   Bundle.main.bundlePath == "/Applications/\(appSlug).app" {
+   Bundle.main.bundlePath == "/Applications/damian/\(appSlug).app" {
     let startAgent = Process()
     startAgent.executableURL = URL(fileURLWithPath: "/bin/launchctl")
     startAgent.arguments = ["kickstart", "gui/\(getuid())/\(suiteName)"]

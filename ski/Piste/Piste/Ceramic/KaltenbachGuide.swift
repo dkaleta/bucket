@@ -91,6 +91,7 @@
     let routes: [Route]
     private let selected: Int
     private let candidates: [PisteBadge]
+    private let hutPoint: CGPoint?
     let places: [(String, CGPoint)]
     fileprivate var activePin: CGPoint? { candidates.first { $0.id == selected }?.center }
 
@@ -100,6 +101,7 @@
       project: (SIMD3<Float>) -> CGPoint?
     ) {
       self.selected = selected
+      hutPoint = project(terrain.sample(at: Kristallhuette.location).point)
       let detail = min(1, max(0, (10 - CGFloat(metresPerPoint)) / 8))
       let screen = CGRect(origin: .zero, size: viewport)
       // Check visibility once per shared junction.
@@ -303,7 +305,12 @@
         badge.visible = show
         badges.append(badge)
       }
-      return MapLabels(badges: badges, lifts: lifts)
+      var layout = MapLabels(badges: badges, lifts: lifts)
+      if let hutPoint {
+        layout.hut = HutMarker.Placement.place(
+          at: hutPoint, in: area, town: town, guide: self, labels: layout, previous: previous.hut)
+      }
+      return layout
     }
 
     func pick(_ point: CGPoint) -> Int? {

@@ -18,6 +18,8 @@ struct CheckBadges {
     let selected = surface.runs.firstIndex { $0.name == "Neuhütte" }!
     let titles = LiftTitle.catalogue(surface)
     precondition(titles.count == surface.lifts.count, "Missing lift name or type")
+    let summit = surface.lifts.first { $0.name == "8er Kristall-Express" }!.mapLines[0].last!
+    precondition(simd_distance(summit, Kristallhuette.location) < 100, "Hut is far from the summit")
     var previous = MapLabels()
     var compared = 0
     var seen = Set<String>()
@@ -56,6 +58,17 @@ struct CheckBadges {
       let shown = labels.badges.filter(\.visible)
       let signs = labels.lifts.filter(\.visible)
       precondition(shown.contains { $0.id == selected }, "Selected number disappeared")
+      if let hut = labels.hut {
+        precondition(hut.contains(hut.center) && hut.contains(hut.anchor), "Hut is not tappable")
+        precondition(!shown.contains { hut.contains($0.center) }, "Hut intercepts a piste tap")
+        precondition(
+          !signs.contains { $0.overlaps(hut.bounds, margin: 1) }, "Hut covers a lift name")
+        if let last = previous.hut, pan > 0 {
+          precondition(
+            abs(hut.anchor.x - last.anchor.x - 1) < 0.001 && hut.anchor.y == last.anchor.y,
+            "Hut slid during a pan")
+        }
+      }
       for sign in signs {
         seen.insert(sign.title.text)
         precondition(area.contains(sign.bounds), "Lift name extends under a toolbar")
@@ -86,6 +99,12 @@ struct CheckBadges {
         }
       }
       if previous.badges.isEmpty {
+        precondition(labels.hut?.compact == false, "Missing restaurant name in the overview")
+        let landscape = CGRect(x: 0, y: 54, width: 812, height: 204)
+        let restaurant = HutMarker.Placement.place(
+          at: CGPoint(x: 403, y: 67), in: landscape, town: nil, guide: guide, labels: MapLabels(),
+          previous: nil)
+        precondition(restaurant != nil, "Landscape toolbar hid the restaurant")
         // Move the map edge back and forth across a number. Once hidden, it
         // should need a little more clearance before returning to the same pin.
         let pin = shown.first { $0.id != selected }!

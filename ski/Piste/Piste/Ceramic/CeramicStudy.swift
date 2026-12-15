@@ -13,6 +13,7 @@
 
   private struct ResortMap: View {
     let openMap: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var resort: CeramicResort
     @State private var state: CeramicStudyState
 
@@ -37,6 +38,14 @@
                     LiftNameplate(label: label, selection: state.selection)
                   }
                   badges
+                  if let hut = state.labels.hut {
+                    HutMarker(offset: hut.offset, compact: hut.compact) { state.showingHut = true }
+                      .animation(
+                        reduceMotion ? nil : .easeInOut(duration: 0.2), value: hut.direction
+                      )
+                      .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: hut.compact)
+                      .position(hut.anchor)
+                  }
                   if let town = state.town, let lift = state.valleyLift {
                     // Only ease a change of side. The dot tracks the lift exactly.
                     ValleyStation(offset: town.offset) { state.visit(lift) }
@@ -158,6 +167,16 @@
                 .accessibilityValue(state.features[state.selection.id].title)
             }
           }.buttonStyle(.plain).padding(.horizontal, 16).padding(.vertical, 8)
+        }
+        .sheet(isPresented: Bindable(state).showingHut) {
+          KristallhuetteView()
+            #if os(macOS)
+              .frame(
+                width: min(440, max(320, geo.size.width - 24)),
+                height: min(700, max(300, geo.size.height - 30))
+              )
+              .presentationSizing(.fitted)
+            #endif
         }
       }.tint(.gray).preferredColorScheme(.light)
         .sheet(isPresented: Bindable(state).browsing) { ResortDirectory(state: state) }

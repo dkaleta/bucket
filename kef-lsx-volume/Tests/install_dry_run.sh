@@ -11,7 +11,8 @@ line="$(printf '%s\n' "$out" | grep -o "defaults write [^&]*speakerHost[^&]*")"
 # Replace the command with printf and let /bin/sh parse the quoting exactly as the admin script would.
 got="$(/bin/sh -c "${line/#defaults write/printf '%s\\n'}" | sed -n 3p)"
 [[ "$got" == "$value" ]] || { echo "FAIL: value changed: got <$got> want <$value>" >&2; exit 1; }
-printf '%s\n' "$out" | grep -q "rm -rf '/Applications/LSXIIVolumeFixer.app'" || { echo "FAIL: admin script incomplete" >&2; exit 1; }
+printf '%s\n' "$out" | grep -qF "mkdir -p '/Applications/damian'" || { echo "FAIL: app folder missing" >&2; exit 1; }
+printf '%s\n' "$out" | grep -qF "/LSXIIVolumeFixer.app' '/Applications/damian/LSXIIVolumeFixer.app'" || { echo "FAIL: wrong app destination" >&2; exit 1; }
 # This run's staging directory (quoted in the admin script) must be gone; other runs' dirs are not ours.
 stage="$(printf '%s\n' "$out" | grep -o "'/tmp/kefproxy\.[^/']*" | head -n 1 | tr -d "'")"
 [[ -n "$stage" ]] || { echo "FAIL: staging directory not found in admin script" >&2; exit 1; }

@@ -3,8 +3,10 @@
   import simd
 
   struct MapLabels: Equatable {
+    static let toolbarHeight: CGFloat = 54
     var badges: [PisteBadge] = []
     var lifts: [LiftLabel] = []
+    var hut: HutMarker.Placement?
 
     func lift(at point: CGPoint) -> Int? {
       lifts.first { $0.visible && $0.contains(point, margin: 3) }?.id

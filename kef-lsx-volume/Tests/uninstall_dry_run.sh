@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 before="$(print -l /tmp/kefproxy.*(N))"
 out="$("$ROOT/scripts/uninstall.sh" --dry-run --purge)"
 for want in "rm -f '/Library/LaunchAgents/io.github.roberdorfer.lsxiivolumefixer.plist'" \
+            "rm -rf '/Applications/damian/LSXIIVolumeFixer.app'" \
             "rm -rf '/Applications/LSXIIVolumeFixer.app'" \
             "rm -rf '/Library/Audio/Plug-Ins/HAL/KEFProxy.driver'" \
             "rm -f '/Library/Preferences/io.github.roberdorfer.lsxiivolumefixer.plist'" \

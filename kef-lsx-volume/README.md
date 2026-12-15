@@ -215,6 +215,18 @@ still unreachable two minutes later, the app restarts itself.
 
 ## Install
 
+### Install or update this checkout
+
+Run `scripts/install.sh all` for a fresh installation. For app updates, run
+`scripts/install.sh helper` to keep the audio driver running. Both install the app in
+`/Applications/damian`, update the login agent and remove the previous copy from
+`/Applications/LSXIIVolumeFixer.app`.
+
+### Upstream release
+
+The upstream installer uses its own app location and may replace the local login agent.
+Use the checkout commands above to keep the custom app folder and USB switching behavior.
+
 Paste this line into Terminal:
 
 ```bash
@@ -231,7 +243,7 @@ The release files are signed ad hoc, not with an Apple developer account. Files 
 are not marked as downloaded from the internet, so Gatekeeper does not stop them; the same files
 downloaded with a browser would be blocked.
 
-### Build from source
+### Build upstream from source
 
 ```bash
 git clone https://github.com/roberdorfer/kef-lsx-volume.git
@@ -252,9 +264,9 @@ scripts/install.sh all --pref maxSpeakerVolume=60   # plus a system-wide default
 The one-line installer takes the same options after a `_`:
 `zsh -c "$(curl -fsSL …/install-macos.sh)" _ all --pref maxSpeakerVolume=60`.
 
-Installs `/Library/Audio/Plug-Ins/HAL/KEFProxy.driver`, `/Applications/LSXIIVolumeFixer.app`
-and `/Library/LaunchAgents/io.github.roberdorfer.lsxiivolumefixer.plist`. Users who are logged in
-get the new version right away; others at their next login.
+The driver lives at `/Library/Audio/Plug-Ins/HAL/KEFProxy.driver` and the login agent at
+`/Library/LaunchAgents/io.github.roberdorfer.lsxiivolumefixer.plist`. Users who are logged in
+get the new version right away. Others get it at their next login.
 
 ### Install with an AI coding agent
 
@@ -416,7 +428,7 @@ speaker, feel free to fork it.
   clock is a line fitted to the real device's IOProc timestamps. The proxy offers exactly one
   format, 96 kHz / 32-bit float, and forces the USB device back to 96 kHz if anything else
   changes its rate.
-- `Helper/` is the menu bar app (`/Applications/LSXIIVolumeFixer.app`, LaunchAgent
+- `Helper/` is the menu bar app (`/Applications/damian/LSXIIVolumeFixer.app`, LaunchAgent
   `io.github.roberdorfer.lsxiivolumefixer`). It mirrors the proxy's volume to the speaker
   (`POST /api/setData player:volume`), mirrors remote/app changes back, pins the USB host volume at
   0 dB and the USB format at 96 kHz / 24-bit, and keeps the proxy as the default output.

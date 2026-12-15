@@ -12,5 +12,5 @@ cp -R "$ROOT/build/KEFProxy.driver" "$ROOT/build/LSXIIVolumeFixer.app" "$DIR/bui
 cp "$ROOT/scripts/install.sh" "$DIR/scripts/"
 out="$("$DIR/scripts/install.sh" all --dry-run)"
 printf '%s\n' "$out" | grep -q "/KEFProxy.driver' '/Library/Audio/Plug-Ins/HAL/'" || { echo "FAIL: driver not staged" >&2; exit 1; }
-printf '%s\n' "$out" | grep -q "/LSXIIVolumeFixer.app' '/Applications/LSXIIVolumeFixer.app'" || { echo "FAIL: app not staged" >&2; exit 1; }
+printf '%s\n' "$out" | grep -qF "/LSXIIVolumeFixer.app' '/Applications/damian/LSXIIVolumeFixer.app'" || { echo "FAIL: app not staged" >&2; exit 1; }
 echo "install_prebuilt_dry_run: passed"

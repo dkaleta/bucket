@@ -360,6 +360,7 @@
     var features: [ResortSurface.Feature] = []
     var pisteCount = 0
     var browsing = false
+    var showingHut = false
 
     func visit(_ sector: String) {
       if features[selection.id].sector != sector,

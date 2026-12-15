@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Install the KEFProxy HAL driver and the "LSX II Volume Fixer" menu bar agent for ALL macOS users.
-# Driver -> /Library/Audio/Plug-Ins/HAL, app -> /Applications/LSXIIVolumeFixer.app, agent plist ->
+# Driver -> /Library/Audio/Plug-Ins/HAL, app -> /Applications/damian/LSXIIVolumeFixer.app, agent plist ->
 # /Library/LaunchAgents (admin password via one GUI prompt). Every user's login session then
 # starts its own instance, which only acts while that user owns the console.
 #
@@ -27,7 +27,9 @@ HAL_DIR=/Library/Audio/Plug-Ins/HAL
 AGENT_LABEL=io.github.roberdorfer.lsxiivolumefixer
 AGENT_PLIST="/Library/LaunchAgents/$AGENT_LABEL.plist"
 APP_NAME=LSXIIVolumeFixer
-APP_DIR="/Applications/$APP_NAME.app"
+APP_PARENT=/Applications/damian
+APP_DIR="$APP_PARENT/$APP_NAME.app"
+LEGACY_APP="/Applications/$APP_NAME.app"
 GLOBAL_PREFS="/Library/Preferences/$AGENT_LABEL"
 
 cd "$ROOT"
@@ -46,6 +48,7 @@ if [[ "$WHAT" == driver || "$WHAT" == all ]]; then
 fi
 
 if [[ "$WHAT" == helper || "$WHAT" == all ]]; then
+  [[ ! -L "$APP_PARENT" ]] || { echo "Refusing to install through a symlink: $APP_PARENT" >&2; exit 1; }
   cp -R "$ROOT/build/$APP_NAME.app" "$STAGE/"
   # No $HOME paths here: the same plist is loaded in every user's gui session. The app
   # writes its own log to ~/Library/Logs/$APP_NAME.log of the user it runs as.
@@ -63,7 +66,12 @@ if [[ "$WHAT" == helper || "$WHAT" == all ]]; then
 </dict>
 </plist>
 PLIST
+  ADMIN+="mkdir -p '$APP_PARENT' && "
   ADMIN+="rm -rf '$APP_DIR' && cp -R '$STAGE/$APP_NAME.app' '$APP_DIR' && chown -R root:wheel '$APP_DIR' && cp '$STAGE/$AGENT_LABEL.plist' '$AGENT_PLIST' && chown root:wheel '$AGENT_PLIST' && chmod 644 '$AGENT_PLIST' && "
+  # Retire the old copy only once the new bundle and login agent are in place.
+  if [[ -d "$LEGACY_APP" && "$(plutil -extract CFBundleIdentifier raw "$LEGACY_APP/Contents/Info.plist" 2>/dev/null)" == "$AGENT_LABEL" ]]; then
+    ADMIN+="rm -rf '$LEGACY_APP' && "
+  fi
   PROMPT+=" – LSX II Volume Fixer (menu bar) for all users"
   # Restart the agent in every OTHER logged-in GUI session (fast user switching): an instance whose
   # bundle was replaced underneath keeps running the old code until that user logs out (such a
@@ -73,8 +81,6 @@ PLIST
     # "spawn failed" (last exit code 78 EX_CONFIG). bootstrap can fail briefly after bootout.
     ADMIN+="launchctl bootout 'gui/$uid/$AGENT_LABEL' 2>/dev/null; for i in 1 2 3 4 5; do launchctl bootstrap 'gui/$uid' '$AGENT_PLIST' 2>/dev/null && break; sleep 1; done; "
   done
-  # Stop the running agent in this session before the new one is loaded.
-  (( DRY_RUN )) || launchctl bootout "gui/$(id -u)/$AGENT_LABEL" 2>/dev/null || true
 fi
 
 # Single-quote a value for the admin shell string (a literal ' becomes '\'').
@@ -103,7 +109,8 @@ osascript -e "do shell script \"/bin/sh '$STAGE/admin.sh'\" with administrator p
 [[ "$WHAT" == driver || "$WHAT" == all ]] && echo "driver installed; coreaudiod restarted"
 
 if [[ "$WHAT" == helper || "$WHAT" == all ]]; then
-  # Load into the current user's session now; other users get it at their next login.
+  # Keep the existing agent running until the install succeeds, including during authentication.
+  launchctl bootout "gui/$(id -u)/$AGENT_LABEL" 2>/dev/null || true
   # bootout returns before the old job is fully gone; bootstrap can fail in that window.
   for i in 1 2 3 4 5; do
     launchctl bootstrap "gui/$(id -u)" "$AGENT_PLIST" 2>/dev/null && break

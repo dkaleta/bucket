@@ -303,14 +303,17 @@
     func pick(at normalized: CGPoint) {
       let x = normalized.x * badgeViewport.width
       let y = normalized.y * badgeViewport.height
-      if let lift = state.labels.lift(at: CGPoint(x: x, y: y)) {
+      let point = CGPoint(x: x, y: y)
+      if let lift = state.labels.lift(at: point) {
         state.selection.select(lift)
       } else if let badge = state.labels.badges.lazy.filter(\.visible).min(by: {
         hypot($0.center.x - x, $0.center.y - y) < hypot($1.center.x - x, $1.center.y - y)
       }), hypot(badge.center.x - x, badge.center.y - y) <= PisteBadge.diameter / 2 {
         state.selection.select(badge.id)
+      } else if state.labels.hut?.contains(point) == true {
+        state.showingHut = true
       } else if let guide = state.guide {
-        if let id = guide.pick(CGPoint(x: x, y: y)) { state.selection.select(id) }
+        if let id = guide.pick(point) { state.selection.select(id) }
       } else {
         tap = (normalized, state.selection.beginPick())
       }
@@ -419,7 +422,7 @@
         sun: state.light.matrix, light: .init(light, state.light.shadow), pick: .zero,
         elevationDatum: survey.datumMeters, fadeEdges: survey.surfaceFade == nil ? 0 : 1)
       if let terrain {
-        let top = view.safeAreaInsets.top + 54
+        let top = view.safeAreaInsets.top + MapLabels.toolbarHeight
         let bottom = view.safeAreaInsets.bottom + 96
         let area = CGRect(
           x: 0, y: top, width: view.bounds.width, height: max(0, view.bounds.height - top - bottom))

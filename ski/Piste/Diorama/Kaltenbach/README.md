@@ -12,6 +12,16 @@ Each number stays on the same bend as you pan, rotate or zoom. When labels crowd
 
 The directory includes 46 numbered or lettered runs and variants, four unnumbered groups and 35 mapped lifts. `overview.py` defines shared junctions for the curves, including the section where Hochfügen pistes 1 and 2 follow the same track. The map covers lift-connected terrain, including the Zillertal Shuttle and Wedelexpress. The separate Spieljoch ski area, the proposed Hochfügen 10a alignment and practice lifts without mapped centerlines are outside this extract. [Operator’s directory](https://zillertal.intermaps.com/hochzillertal_spieljoch/data?lang=de)
 
+## Kristallhütte
+
+Tap the orange fork and knife near the top of **Kristall-Express**. Choose a day to see the music lineup. A dot marks days with a special event. **All dates** lets you pick a date or browse the remaining events this winter. Switch between **Food** and **Drinks** for prices. The full menu and table reservations open on the restaurant’s site.
+
+[Watch the iPhone walkthrough](Kristallhuette.mp4) or preview the restaurant on [iPhone](Kristallhuette-iPhone.jpg) and [Mac](Kristallhuette.jpg).
+
+The app includes one restaurant. Its [winter menu](https://www.kristallhuette.at/eat), [music programme and hours](https://www.kristallhuette.at/move) and [access information](https://www.kristallhuette.at/faq) were checked on 14 December 2026. The highlights and calendar work offline. To refresh them, update `Piste/Ceramic/Kristallhuette.swift` and check the [full menu link](https://www.kristallhuette.at/final_KuP-KH-ReturnOfLove.pdf). The calendar uses Vienna time from 5 December 2026 through 11 April 2027. A dated listing takes priority over the weekly lineup. The lounge opening time is separate from individual set times.
+
+The pin uses [OpenStreetMap node 331948842](https://www.openstreetmap.org/node/331948842) at 47.2502008° N, 11.8385679° E. After projection to EPSG:31254, the map coordinates are `(112300 − easting, northing − 237700)` in metres. The header uses [Kristallhütte](https://commons.wikimedia.org/wiki/File:Kristallh%C3%BCtte_-_panoramio.jpg) by DARIUSzpre, 2011, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The original photograph is bundled with the app and cropped to fit the header on screen.
+
 ## Sources and rebuild
 
 The lift symbols follow the [Zillertal lift directory](https://www.zillertal.at/en/lifts) and [Hochfügen lift directory](https://www.hochfuegenski.com/en/live-news/opened-lifts-slopes/). Chairlift signs omit the chair capacity to save space. The directory retains the full names. See also the [operator’s piste map](https://www.hochzillertal.com/en/service/folders-brochures).

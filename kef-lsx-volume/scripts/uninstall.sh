@@ -23,7 +23,10 @@ HAL_DIR=/Library/Audio/Plug-Ins/HAL
 AGENT_LABEL=io.github.roberdorfer.lsxiivolumefixer
 AGENT_PLIST="/Library/LaunchAgents/$AGENT_LABEL.plist"
 APP_NAME=LSXIIVolumeFixer
-APP_DIR="/Applications/$APP_NAME.app"
+APP_PARENT=/Applications/damian
+[[ ! -L "$APP_PARENT" ]] || { echo "Refusing to uninstall through a symlink: $APP_PARENT" >&2; exit 1; }
+APP_DIR="$APP_PARENT/$APP_NAME.app"
+LEGACY_APP="/Applications/$APP_NAME.app"
 GLOBAL_PREFS="/Library/Preferences/$AGENT_LABEL"
 USER_LOG="$HOME/Library/Logs/$APP_NAME.log"
 
@@ -37,7 +40,7 @@ for uid in $(ps -axo uid=,comm= | awk '$2 ~ /loginwindow$/ && $1 >= 500 {print $
 done
 # `defaults delete` goes through cfprefsd, which would otherwise keep serving (and could rewrite) a
 # cached copy of the deleted system-wide plist. coreaudiod is only restarted when a driver was there.
-ADMIN+="rm -f '$AGENT_PLIST' && rm -rf '$APP_DIR' && { defaults delete '$GLOBAL_PREFS' 2>/dev/null; rm -f '$GLOBAL_PREFS.plist'; } && "
+ADMIN+="rm -f '$AGENT_PLIST' && rm -rf '$APP_DIR' && rm -rf '$LEGACY_APP' && { defaults delete '$GLOBAL_PREFS' 2>/dev/null; rm -f '$GLOBAL_PREFS.plist'; } && "
 ADMIN+="if [ -e '$HAL_DIR/KEFProxy.driver' ]; then rm -rf '$HAL_DIR/KEFProxy.driver' && killall coreaudiod; fi"
 
 printf '%s\n' "$ADMIN" > "$STAGE/admin.sh"

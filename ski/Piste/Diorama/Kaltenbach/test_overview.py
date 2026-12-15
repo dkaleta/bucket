@@ -74,6 +74,8 @@ class KaltenbachTests(unittest.TestCase):
                     "Piste/Ceramic/CeramicState.swift",
                     "Piste/Ceramic/KaltenbachGuide.swift",
                     "Piste/Ceramic/KaltenbachLifts.swift",
+                    "Piste/Ceramic/KaltenbachHut.swift",
+                    "Piste/Ceramic/Kristallhuette.swift",
                     "Diorama/Kaltenbach/check_badges.swift",
                     "-o",
                     check,
@@ -82,6 +84,26 @@ class KaltenbachTests(unittest.TestCase):
                 check=True,
             )
             subprocess.run([check, "Piste/Ceramic/KaltenbachSurface.json"], cwd=project, check=True)
+
+    @unittest.skipUnless(sys.platform == "darwin", "Requires Swift and the macOS SDK")
+    def test_restaurant_calendar_and_menu(self):
+        project = Path(__file__).resolve().parents[2]
+        with TemporaryDirectory() as tmp:
+            check = Path(tmp) / "check-hut"
+            subprocess.run(
+                [
+                    "xcrun",
+                    "swiftc",
+                    "-parse-as-library",
+                    "Piste/Ceramic/Kristallhuette.swift",
+                    "Diorama/Kaltenbach/check_hut.swift",
+                    "-o",
+                    check,
+                ],
+                cwd=project,
+                check=True,
+            )
+            subprocess.run([check], cwd=project, check=True)
 
     def test_shared_stations_and_downhill_paths(self):
         lifts = {f["name"]: f for f in self.asset["lifts"]}
