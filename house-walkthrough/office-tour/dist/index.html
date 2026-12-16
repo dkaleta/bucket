@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Take an interactive 3D walk through a 12.41 m² home office.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Office · 12.41 m²</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--pad:clamp(16px,2.1vw,36px);--edge:max(var(--pad),env(safe-area-inset-bottom));--glass:rgba(30,29,27,.82)}
+body{margin:0;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#efece6,#bcb6ab);user-select:none;-webkit-user-select:none;overscroll-behavior:none;color:#fff}
+canvas{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab;outline:none}
+canvas:active{cursor:grabbing}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+header,footer{position:fixed;left:var(--pad);right:var(--pad);display:flex;align-items:center;pointer-events:none}
+header{top:max(var(--pad),env(safe-area-inset-top));justify-content:space-between}
+footer{bottom:var(--edge);flex-direction:column;gap:12px}
+.glass{background:var(--glass);box-shadow:0 3px 14px #20160a22,inset 0 1px #ffffff18,0 0 0 1px #29231d15;backdrop-filter:blur(19px);-webkit-backdrop-filter:blur(19px);display:flex;align-items:center;border-radius:17px;pointer-events:auto}
+.brand{height:48px;gap:11px;padding:0 17px;font-size:16px;font-weight:600;letter-spacing:-.3px}
+.brand svg{height:24px;width:24px;stroke-width:1.45}
+.brand span{border-left:1px solid #ffffff47;padding-left:12px;font-size:13px;font-weight:450;color:#f4efe6;letter-spacing:.1px}
+button{color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:500;letter-spacing:-.15px;font-size:14px;background:none;border:0;border-radius:12px;height:42px;padding:0 17px;transition:background .16s,color .16s;position:relative;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:hover{background:#ffffff20}
+button:focus-visible{outline:2px solid #f6cca3;outline-offset:3px}
+.toolbar{padding:4px;gap:2px}
+.toolbar button{width:41px;height:40px;padding:0}
+.toolbar button[aria-pressed=true]{color:#ffdc99}
+.toolbar button:after{content:attr(aria-label);position:absolute;top:calc(100% + 13px);padding:7px 10px;background:#282722ed;border-radius:8px;white-space:nowrap;pointer-events:none;color:white;font-size:12px;opacity:0;transition:.18s}
+.toolbar button:last-child:after{right:0}
+@media(hover:hover){.toolbar button:hover:after{opacity:1;transition-delay:.45s}}
+nav{padding:6px;gap:2px}
+button[aria-current=true]{background:#fffcf6;color:#242321;box-shadow:0 1px 5px #0001}
+nav svg{width:19px;height:19px}
+#hint{display:flex;align-items:center;gap:12px;font-size:13px;font-weight:500;text-shadow:0 1px 4px #0008;background:#211e1ba8;padding:8px 14px;border-radius:20px;backdrop-filter:blur(9px);transition:opacity .45s}
+#hint i{width:3px;height:3px;background:#fffd;border-radius:50%}
+#hint.fade{opacity:0}
+dialog{background:#252422f7;color:#fff;box-shadow:0 32px 120px #0005;border:1px solid #fff2;padding:24px;border-radius:24px;width:min(385px,90vw);font-size:14px}
+dialog::backdrop{background:#16131045;backdrop-filter:blur(5px)}
+dialog h2{margin:3px 0 20px;font-size:21px;font-weight:550;letter-spacing:-.65px}
+dialog button{position:absolute;top:14px;right:13px;width:42px}
+dl{margin:0}dl div{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #fff2;padding:13px 0}
+dd{color:#e6dcd0;margin:0;text-align:right}dialog p{margin:10px 0 0;font-size:13px;color:#c4c0bb;line-height:1.5}
+#loader{position:fixed;inset:0;display:grid;place-items:center;background:#e6e2da;color:#47433f;z-index:5;transition:opacity .35s;font-size:15px}
+#loader span{text-align:center;padding:30px}
+#loader span:before{content:'';display:block;width:32px;height:32px;margin:0 auto 15px;border:2px solid #0002;border-top-color:#554937;border-radius:100%;animation:spin 1s linear infinite}
+#loader.error span:before{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:600px){
+ .brand{gap:7px;font-size:14px;padding:0 12px;height:44px}.brand span{font-size:12px;padding-left:8px}.brand svg{width:21px}
+ .toolbar button{width:34px;height:36px}
+ nav{width:min(380px,100%);justify-content:space-evenly}
+ nav button{flex-direction:column;font-size:11.5px;flex:1;padding:3px 6px;gap:3px;height:48px}
+ #hint{font-size:12px}
+}
+@media(max-height:500px){#hint{display:none}header{top:12px}footer{bottom:10px}nav button{height:35px}}
+</style>
+</head>
+<body>
+<canvas aria-label="Interactive 3D office" tabindex="0"></canvas>
+<header>
+<div class="glass brand"><svg viewBox="0 0 24 24"><path d="M12 2 22 7.5v10L12 23 2 17.5v-10Z M2 7.5 12 13l10-5.5 M12 13v10"/><path d="m7 10.25 10-5.5"/></svg>Office<span>12.41 m²</span></div>
+<div class="glass toolbar">
+<button id="lights" aria-label="Task lights" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 17c0-3.5-4-4.2-4-9a7 7 0 0 1 14 0c0 4.8-4 5.5-4 9Z M9.5 20h5 M11 22.5h2"/></svg></button>
+<button id="help" aria-label="Controls"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.1 9a3 3 0 1 1 5 2.2c-1 .9-2.1 1.1-2.1 2.8 M12 17.3h.01" stroke-width="1.9"/></svg></button>
+<button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/></svg></button>
+</div>
+</header>
+<footer>
+<div id="hint">WASD to move<i></i>Drag to look<i></i>Click floor to walk</div>
+<nav class="glass" aria-label="Viewpoints">
+<button aria-current="true"><svg viewBox="0 0 24 24"><path d="M2 21h20M5 21V3h14v18M5 3l10 3v15 M12 13v-1"/></svg>Entry</button>
+<button><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="10" rx="1.5"/><path d="M12 13v4M2 17h20M4 17v4M20 17v4"/></svg>Desk</button>
+<button><svg viewBox="0 0 24 24"><path d="M4 11V8a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v3 M6 14v-1a2.1 2.1 0 0 0-4.2 0v3a3 3 0 0 0 3 3h14.4a3 3 0 0 0 3-3v-3a2.1 2.1 0 0 0-4.2 0v1H6ZM5 19v2M19 19v2"/></svg>Sofa</button>
+<button><svg viewBox="0 0 24 24"><path d="m12 2 10 5.5v10L12 23 2 17.5v-10ZM2 7.5l10 5.6 10-5.6M12 13.1V23"/></svg>Overview</button>
+</nav>
+</footer>
+<dialog>
+<h2>Explore the office</h2><button aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<dl><div><dt>Walk</dt><dd>W A S D or ↑ ↓</dd></div><div><dt>Look around</dt><dd>Drag or ← →</dd></div><div><dt>Walk to a spot</dt><dd>Click or tap the floor</dd></div><div><dt>Change view</dt><dd>1 – 4</dd></div><div><dt>Adjust eye height</dt><dd>Q / E</dd></div><div><dt>Toggle task lights</dt><dd>L</dd></div></dl>
+<p>Drag in Overview to orbit the room. Select the floor to step inside. Use Entry to reset your view.</p>
+</dialog>
+<div id="loader"><span>Opening office…</span></div>
+<script src="./viewer.js"></script>
+</body></html>

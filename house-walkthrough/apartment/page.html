@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Apartment · 141.40 m²</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#203b35;--p:clamp(14px,2.1vw,36px);--edge:max(var(--p),env(safe-area-inset-bottom));font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#232d29}
+body{margin:0;overflow:hidden;background:radial-gradient(ellipse at 51% 42%,#faf9f5,#e6e5df);user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+#scene{display:block;width:100vw;height:100dvh;touch-action:none;cursor:grab;outline:none}
+#scene:active{cursor:grabbing}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+header,footer{position:fixed;left:var(--p);right:var(--p);display:flex;align-items:center;pointer-events:none}
+header{top:max(var(--p),env(safe-area-inset-top));justify-content:space-between;z-index:3}
+footer{bottom:var(--edge);justify-content:center;flex-direction:column;gap:12px}
+.glass,#labels button,dialog,#hover{background:#ffFEFaf2;box-shadow:0 4px 16px #33312712,0 1px 3px #36302614,0 0 0 1px #232b2410;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);pointer-events:auto;border-radius:17px}
+.glass{display:flex;align-items:center}
+.brand{height:54px;padding:0 18px 0 10px;gap:11px;font-size:17px;letter-spacing:-.4px;font-weight:600}
+.brand b{font-weight:620}.brand span{border-left:1px solid #d6d7cd;font-size:14px;letter-spacing:0;font-weight:480;color:#546059;padding-left:12px}
+.brand svg{height:35px;width:35px;padding:6px;border-radius:11px;background:var(--ink);color:#fffdf6;stroke-width:1.45}
+button{color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:540;letter-spacing:-.12px;font-size:14px;background:none;border:0;border-radius:12px;height:42px;padding:0 15px;transition:background .16s,color .16s;position:relative;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:hover{background:#253a3110}
+button:focus-visible{outline:2px solid #e8ab74;outline-offset:3px}
+.tools,nav{padding:6px;gap:2px}
+.tools button,aside button{width:41px;padding:0}
+#rooms{width:auto;padding:0 11px}
+#rooms svg:last-child{width:15px}
+.tools button[aria-pressed=true],#rooms[aria-expanded=true]{background:#e5ede5;color:#184d3b}
+nav.glass{background:#1b302dea;color:white;box-shadow:0 6px 23px #26312330}
+nav button{padding:0 19px;height:45px}
+nav button:hover{background:#ffffff17}
+nav button[aria-current=true]{color:var(--ink);background:#fffef9}
+#hint{font-size:13px;font-weight:500;line-height:1.4;letter-spacing:.02px;color:#434c46;border-radius:20px;background:#fffdf7dd;box-shadow:0 1px 6px #0001;padding:7px 15px;transition:opacity .42s;text-align:center}
+.fade{opacity:0}body:has(#labels:not([hidden])) #hint{display:none}
+aside{position:fixed;right:var(--p);bottom:var(--edge);flex-direction:column;padding:4px}
+aside button{height:39px}
+aside button:nth-child(3){border-top:1px solid #3332;border-radius:0 0 12px 12px}
+#list{position:fixed;right:var(--p);top:calc(max(var(--p),env(safe-area-inset-top)) + 64px);padding:10px;width:min(310px,91vw);z-index:5;display:block;max-height:calc(100dvh - 130px);overflow-y:auto}
+#list h2{margin:8px 11px 10px;font-size:17px;font-weight:600;letter-spacing:-.25px}
+#list button{width:100%;justify-content:space-between;padding:0 11px;height:37px}
+#list button:nth-last-child(2){border-top:1px solid #3332;border-radius:0}
+#list button span,#labels span{color:#626a60;font-weight:430;font-variant-numeric:tabular-nums}
+#list button.active{background:#e3ede6;color:var(--ink)}
+#labels{pointer-events:none;position:fixed;inset:0;overflow:hidden}
+#labels button,#hover{position:fixed;transform:translate(-50%,-50%);border-radius:8px;flex-direction:column;font-size:12px;font-weight:600;gap:1px;height:auto;white-space:nowrap;line-height:1.2;padding:5px 8px;pointer-events:auto}
+#labels button:hover{background:var(--ink);color:white}
+#labels button:hover span{color:#ddd}
+#labels span{font-size:11px}
+#hover{pointer-events:none;transform:translate(-50%,-115%);padding:7px 10px;font-size:13px;background:#172e29ec;color:white}
+#mini{position:fixed;bottom:var(--edge);left:var(--p);padding:8px}
+#mini canvas{width:144px;height:178px;cursor:crosshair}
+dialog{background:#fffffc;color:inherit;padding:24px;border:0;width:min(400px,91vw);font-size:14px}
+dialog::backdrop{background:#16131050;backdrop-filter:blur(4px)}
+dialog h2{font-size:21px;margin:2px 0 17px;font-weight:610;letter-spacing:-.6px}
+dialog button{position:absolute;top:15px;right:14px;width:41px}
+dl{margin:0}dl div{display:flex;justify-content:space-between;border-top:1px solid #35333120;padding:12px 0;gap:12px}dd{color:#55645e;margin:0;text-align:right}dialog p{margin:11px 0 0;color:#52625e;line-height:1.5}
+#loader{position:fixed;inset:0;display:grid;place-items:center;background:#efece6;color:#47433f;z-index:10;transition:opacity .35s;font-size:16px}
+#loader span{text-align:center;padding:30px}
+#loader span:before{content:'';display:block;width:32px;height:32px;margin:0 auto 15px;border:2px solid #0002;border-top-color:#26473e;border-radius:100%;animation:spin 1s linear infinite}
+#loader.error span:before,[hidden]{display:none!important}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:740px){
+ header{align-items:flex-start}
+ .brand{gap:7px;font-size:14px;padding:0 11px 0 6px;height:45px}.brand span{font-size:12px;padding-left:7px}.brand svg{width:28px;height:28px}
+ .tools{padding:4px}.tools button{width:32px;height:37px}#rooms{padding:0 5px}#rooms svg:first-child,#full{display:none}
+ nav{width:min(380px,100%);justify-content:space-evenly}
+ nav button{flex-direction:column;font-size:12px;flex:1;padding:4px 5px;gap:3px;height:48px}
+ aside{bottom:calc(var(--edge) + 77px)}
+ aside button{width:31px;height:33px}#hint{font-size:12px;max-width:70vw}
+ #mini{bottom:calc(var(--edge) + 81px);left:var(--p);padding:4px}#mini canvas{width:86px;height:106px}
+ #labels button{font-size:10px;padding:3px 4px}#labels span{font-size:9px}
+}
+@media(max-width:465px){.brand span{display:none}#lights{display:none}.brand{max-width:46vw}.brand b{font-size:14px;line-height:1.04}}
+@media(max-height:500px){#hint{display:none}header{top:9px}footer{bottom:8px}nav button{height:34px}#mini{bottom:10px}#mini canvas{width:80px;height:99px}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Interactive apartment model" tabindex="0"></canvas>
+<div id="labels"></div><div id="hover" hidden></div>
+<header>
+<div class="glass brand"><svg viewBox="0 0 24 24"><path d="M3 21V7l9-5 9 5v14H3ZM3 12h6v9m12-10h-6v10M9 16h6"/></svg><b>Apartment</b><span>141.40 m²</span></div>
+<div class="glass tools">
+<button id="rooms" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 5h4v4H4zM4 15h4v4H4zM12 7h8M12 17h8"/></svg>Rooms<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+<button id="garden" title="Include garden" aria-label="Include garden" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2 6 10h3l-5 7h16l-5-7h3zM12 17v5"/></svg></button>
+<button id="lights" aria-pressed="true" aria-label="Accent lights" title="Accent lights"><svg viewBox="0 0 24 24"><path d="M9 17c0-3.5-4-4.2-4-9a7 7 0 0 1 14 0c0 4.8-4 5.5-4 9Z M9.5 20h5 M11 22.5h2"/></svg></button>
+<button id="help" aria-label="Controls" title="Controls"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.1 9a3 3 0 1 1 5 2.2c-1 .9-2.1 1.1-2.1 2.8 M12 17.3h.01" stroke-width="1.9"/></svg></button>
+<button id="full" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/></svg></button>
+</div>
+</header>
+<section class="glass" id="list" hidden><h2>Go to a room</h2></section>
+<div class="glass" id="mini" hidden><canvas width="432" height="534" aria-label="Current location"></canvas></div>
+<aside class="glass">
+<button id="plus" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+<button id="minus" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+<button id="reset" title="Reset view" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M3 9V3m0 6h6M3.3 9a9 9 0 1 1 .3 7"/></svg></button>
+</aside>
+<footer>
+<div id="hint"></div>
+<nav class="glass" aria-label="View modes">
+<button><svg viewBox="0 0 24 24"><path d="m12 2 10 5.5v10L12 23 2 17.5v-10ZM2 7.5l10 5.6 10-5.6M12 13.1V23"/></svg>3D view</button>
+<button><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 11h7V3M16 21v-8h5M9 21v-4"/></svg>Floor plan</button>
+<button><svg viewBox="0 0 24 24"><circle cx="14" cy="4" r="2"/><path d="m6 13 1-4 5-2 2 3 4 2 M12 7l-2 7 5 3 1 5M10 14l-2 5-3 3"/></svg>Walk</button>
+</nav>
+</footer>
+<dialog>
+<h2>Explore the apartment</h2><button aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<dl><div><dt>Enter a room</dt><dd>Select it in either plan</dd></div><div><dt>Orbit or look around</dt><dd>Drag</dd></div><div><dt>Zoom plans</dt><dd>Pinch or scroll</dd></div><div><dt>Pan in 3D</dt><dd>Shift + drag or two fingers</dd></div><div><dt>Walk</dt><dd>W A S D or click floor</dd></div><div><dt>Turn</dt><dd>← →</dd></div><div><dt>View modes</dt><dd>1 / 2 / 3</dd></div><div><dt>Show garden on plan</dt><dd>Tree icon</dd></div></dl>
+<p>Room areas follow the floor plan. The furnishings are estimated from photos. The separate WC and outdoor spaces use sample furnishings. The ceiling height is estimated at 2.55 m.</p>
+</dialog>
+<div id="loader"><span>Opening apartment…</span></div>
+<script id="data" type="application/octet-stream">MODEL_DATA</script>
+<script>SCRIPT_CODE</script>
+</body></html>

@@ -6,6 +6,8 @@ import {Color} from 'three'
 import sharp from 'sharp'
 import {makeTextures} from './src/textures.mjs'
 
+const apartment=process.argv.includes('--apartment')
+const base=apartment?'Apartment':'Office'
 fs.mkdirSync('tmp',{recursive:true})
 const bytes=a=>Buffer.from(a.buffer,a.byteOffset,a.byteLength)
 const u32=(...a)=>bytes(new Uint32Array(a))
@@ -23,17 +25,18 @@ function bake(model){
    nv+=g.attributes.position.count
  }
  console.log('Lighting',nv,'vertices and',nt,'triangles')
- execFileSync('clang++',['-O3','-ffast-math','-std=c++17','src/light.cpp','-o','tmp/light'])
- const data=execFileSync('tmp/light',[process.env.SAMPLES||'152'],{input:Buffer.concat([u32(nv,nt),...p,...n,...faces]),maxBuffer:128*1024*1024})
+ execFileSync('clang++',[...(apartment?['-DAPARTMENT']:[]),'-O3','-ffast-math','-std=c++17','src/light.cpp','-o','tmp/light'])
+ const data=execFileSync('tmp/light',[process.env.SAMPLES||(apartment?'54':'152')],{input:Buffer.concat([u32(nv,nt),...p,...n,...faces]),maxBuffer:128*1024*1024})
  fs.writeFileSync('tmp/light.bin',data)
  return new Float32Array(data.buffer,data.byteOffset,nv*6)
 }
 async function serialize(model,light){
  const maps=await makeTextures()
+ if(apartment)Object.assign(maps,await (await import('./apartment/materials.mjs')).textures())
  const net=Buffer.alloc(64*64*4,255)
  for(let i=0;i<4096;i++)if(i%64>17&&i%64<48&&(i>>6)>15&&(i>>6)<47)net[4*i+3]=0
  maps.net=await sharp(net,{raw:{width:64,height:64,channels:4}}).png().toBuffer()
- const doc={asset:{version:'2.0',generator:'Office study'},scene:0,scenes:[{name:'Open office',nodes:[]},{name:'Walkthrough',nodes:[]}],nodes:[],meshes:[],materials:[],textures:[],images:[],samplers:[{wrapS:33648,wrapT:33648,magFilter:9729,minFilter:9987}],accessors:[],bufferViews:[],buffers:[]}
+ const doc={asset:{version:'2.0',generator:base},scene:0,scenes:[{name:'Open '+base,nodes:[]},{name:'Walkthrough',nodes:[]}],nodes:[],meshes:[],materials:[],textures:[],images:[],samplers:[{wrapS:33648,wrapT:33648,magFilter:9729,minFilter:9987}],accessors:[],bufferViews:[],buffers:[]}
  const chunks=[]
  let offset=0
  function view(buffer){
@@ -66,7 +69,7 @@ async function serialize(model,light){
      names.set(category,doc.meshes.push({name:category,primitives:[]})-1)
      const id=doc.nodes.push({name:category,mesh:names.get(category)})-1
      doc.scenes[1].nodes.push(id)
-     if(!['Ceiling','Landscape'].includes(category))doc.scenes[0].nodes.push(id)
+     if(!['Ceiling','Landscape','Skyline'].includes(category))doc.scenes[0].nodes.push(id)
    }
    let material={name:m.map||m.color,pbrMetallicRoughness:{baseColorFactor:[...new Color(m.color).toArray(),m.alpha||1],baseColorTexture:tex[m.map],metallicFactor:m.metal||0,roughnessFactor:m.rough},doubleSided:!!m.double}
    if(m.alpha)material.alphaMode='BLEND'
@@ -94,17 +97,17 @@ async function serialize(model,light){
  }
  doc.buffers.push({byteLength:offset})
  let json=Buffer.from(JSON.stringify(doc));json=Buffer.concat([json,Buffer.alloc((4-json.length%4)%4,32)])
- fs.writeFileSync('Office.glb',Buffer.concat([u32(0x46546c67,2,28+json.length+offset,json.length,0x4e4f534a),json,u32(offset,0x004e4942),...chunks]))
+ fs.writeFileSync(base+'.glb',Buffer.concat([u32(0x46546c67,2,28+json.length+offset,json.length,0x4e4f534a),json,u32(offset,0x004e4942),...chunks]))
 }
 if(!process.argv.includes('--ui')){
- const {model}=await import('./src/model.mjs')
+ const {model}=await import(apartment?'./apartment/model.mjs':'./src/model.mjs')
  await serialize(model,bake(model))
- console.log('Office.glb written')
+ console.log(base+'.glb written')
 }
-if(fs.existsSync('src/view.js')){
- const bundle=await build({entryPoints:['src/view.js'],minify:true,bundle:true,write:false,target:'es2022'})
- const asset=gzipSync(fs.readFileSync('Office.glb'),{level:6}).toString('base64')
- const page=fs.readFileSync('src/page.html','utf8').replace('<head>',()=>'<head><!-- '+fs.readFileSync('node_modules/three/LICENSE','utf8')+' -->').replace('MODEL_DATA',()=>asset).replace('SCRIPT_CODE',()=>bundle.outputFiles[0].text)
- fs.writeFileSync('Office.html',page)
- console.log('Office.html written')
+if(fs.existsSync(apartment?'apartment/view.js':'src/view.js')){
+ const bundle=await build({entryPoints:[apartment?'apartment/view.js':'src/view.js'],minify:true,bundle:true,write:false,target:'es2022'})
+ const asset=gzipSync(fs.readFileSync(base+'.glb'),{level:6}).toString('base64')
+ const page=fs.readFileSync(apartment?'apartment/page.html':'src/page.html','utf8').replace('<head>',()=>'<head><!-- '+fs.readFileSync('node_modules/three/LICENSE','utf8')+' -->').replace('MODEL_DATA',()=>asset).replace('SCRIPT_CODE',()=>bundle.outputFiles[0].text)
+ fs.writeFileSync(base+'.html',page)
+ console.log(base+'.html written')
 }

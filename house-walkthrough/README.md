@@ -1,3 +1,26 @@
+# Apartment · 141.40 m²
+
+Open **Apartment.html** in Safari or a recent WebGL 2 browser. It works offline and opens on the furnished 3D cutaway. Select a room to enter it. The Rooms menu lists every destination. The tree icon includes the garden in either plan view.
+
+| Control | Action |
+|---|---|
+| 1 / 2 / 3 | 3D view, labeled floor plan, walk |
+| Drag | Orbit in 3D, pan on the floor plan, or look around while walking |
+| Scroll or pinch | Zoom either plan |
+| Shift + drag | Pan in the 3D view |
+| W A S D or click the floor | Walk around |
+| Arrow keys | Move and turn |
+| Miniature map | Jump to another room |
+| L | Toggle accent lighting |
+
+The area labels come from the supplied PDF. Room outlines, door widths and garden boundaries were scaled from the drawing and are approximate. The kitchen, dining and living area, entrance hall, bathroom, nursery, main bedroom, laundry and pantry were modeled from IMG_2625.jpeg through IMG_2641.jpeg. The office retains the original photo-based model. Furniture dimensions, colors and placement are estimates. The separate WC has sample fixtures. The ceiling height is estimated at 2.55 m. The terrace, hedges, finishes and distant scenery are illustrative. Interior doors and garden access points are shown open for navigation. The cutaway lowers the walls and some cabinets to make the rooms easier to see.
+
+**Apartment.glb** is the separate model in metres. After importing into Blender, hide Skyline and Ceiling for an unobstructed view from above. Garden can also be hidden. The standalone exports include the office screen texture, exterior view and apartment layout. The existing public office tour is separate.
+
+Run `npm run apartment` to rebuild from the original photos or `npm run apartment-ui` to update the viewer from the GLB. Use `npm run test-apartment` to validate the model and test navigation. The plan coordinates, room names and collision shapes live in `apartment/layout.mjs`, and the shell in `apartment/model.mjs`. Furnishings are grouped in `apartment/living.mjs`, `apartment/bedrooms.mjs` and `apartment/utility.mjs`. Build prerequisites are listed below.
+
+---
+
 # Office · 12.41 m²
 
 Double-click **Office.html** to walk through the room in a recent browser with WebGL 2. The viewer works offline. Its geometry, lighting, and textures are embedded. Both exported files contain photo details, including the monitor and garden view.

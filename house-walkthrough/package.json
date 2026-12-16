@@ -5,7 +5,10 @@
   "scripts": {
     "build": "node build.mjs",
     "ui": "node build.mjs --ui",
-    "test": "node test.mjs"
+    "test": "node test.mjs",
+    "apartment": "node build.mjs --apartment",
+    "apartment-ui": "node build.mjs --apartment --ui",
+    "test-apartment": "node apartment/test.mjs"
   },
   "dependencies": {
     "three": "0.185.1"

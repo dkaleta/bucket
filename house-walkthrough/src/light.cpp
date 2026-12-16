@@ -74,7 +74,13 @@ int main(int argc,char**argv){
    int first=counter.fetch_add(128);if(first>=nv)return;
    for(int i=first;i<min(nv,first+128);i++){
     V p=pos[i],n=nor[i],o=p+n*.0011f;
+#ifdef APARTMENT
+    if(p.y<-.01f||p.y>2.56f||p.x<-.39f||p.z<-.4f||p.z>19.18f){
+      colors[2*i]=V{1,.991,.95}*(.76f+.17f*n.y-.057f*n.x);continue;
+    }
+#else
     if(p.x>4.35f||p.y<-.01f||p.z<-.01f||p.z>3.03f||p.x<-.01f||p.y>2.56f){colors[2*i]={.81,.81,.81};continue;}
+#endif
     V x=unit(cross(n,abs(n.y)<.98f?V{0,1,0}:V{0,0,1})),y=cross(n,x);
     float ao=0;
     for(V s:samples){
@@ -82,6 +88,9 @@ int main(int argc,char**argv){
      ao+=max(0.f,1.f-powf(d/.85f,.74f));
     }
     ao=clamp(1-1.11f*ao/N,.072f,1.f);
+#ifdef APARTMENT
+#include "../apartment/lighting.h"
+#else
     float a=4.2f-p.x,b=1.69f-p.z,c=1.14f-p.y;
     float ds=a*a+b*b+c*c;
     float win=0;int M=max(8,N/2);
@@ -119,6 +128,7 @@ int main(int argc,char**argv){
     }
     if(p.z>1.47)strip({.137f,clamp(p.y,.16f,1.33f),1.705f},.84,{1,.57,.23},.183);
     colors[2*i]=day;colors[2*i+1]=light;
+#endif
    }
   }
  };
